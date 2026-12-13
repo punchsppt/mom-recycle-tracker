@@ -207,7 +207,6 @@ export default function Home() {
   const [manualTotal, setManualTotal]     = useState<number | null>(null)
   const [isLoading, setIsLoading]         = useState(false)
   const [submitStatus, setSubmitStatus]   = useState<'idle' | 'success'>('idle')
-  const [toastNetBalance, setToastNetBalance] = useState<number>(0)
   const [errors, setErrors]               = useState<string[]>([])
 
   // Photo state (compressed blob stored here, not original file)
@@ -490,16 +489,8 @@ export default function Home() {
           const d = new Date()
           setFormDate(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`)
           resetForm()
-          // Fetch fresh entries — `fetchRecords` now returns the raw data
-          const refreshed = await fetchRecords() ?? []
-          // Compute exact net balance from freshly-loaded entries so toast shows the real updated total
-          let netBalance = 0
-          for (const e of refreshed) {
-            const t = (e as any)._type || 'ขายขยะ'
-            const amt = (e as any).total ?? 0
-            netBalance += (t === 'หักฌาปนกิจ') ? -Math.abs(amt) : Math.abs(amt)
-          }
-          setToastNetBalance(netBalance)
+          // Fetch fresh entries — `fetchRecords` updates entries state so the toast shows the real updated total
+          await fetchRecords() ?? []
           setSubmitStatus('success')
           // Trigger scroll to history now that entries are refreshed
           setShouldScrollAfterSave(true)
@@ -1269,7 +1260,14 @@ export default function Home() {
       )}
 
       {/* ═══════ FLOATING SUCCESS TOAST ═══════ */}
-      {submitStatus === 'success' && (
+      {submitStatus === 'success' && (() => {
+        // Compute netBalance fresh from entries every time the toast renders
+        // so it always shows the latest balance after fetchRecords() updates entries
+        const wInc = entries.filter(e => e._type === 'ขายขยะ').reduce((s, e) => s + (e.total ?? 0), 0)
+        const tInc = entries.filter(e => e._type === 'เติมเงิน').reduce((s, e) => s + (e.total ?? 0), 0)
+        const dExp = entries.filter(e => e._type === 'หักฌาปนกิจ').reduce((s, e) => s + (e.total ?? 0), 0)
+        const netBalance = wInc + tInc - dExp
+        return (
         <div className="fixed top-4 left-4 right-4 z-50 mx-auto max-w-md">
           <div className="relative rounded-2xl bg-emerald-600 text-white p-4 shadow-xl shadow-emerald-600/30">
             {/* Close button */}
@@ -1282,12 +1280,13 @@ export default function Home() {
               <div className="flex-shrink-0 w-10 h-10 rounded-full bg-white/20 flex items-center justify-center text-lg font-bold">{'\u2713'}</div>
               <div>
                 <p className="font-bold text-base">บันทึกเรียบร้อยแล้ว!</p>
-                <p className="text-sm text-emerald-100">ยอดคงเหลือสุทธิ {toastNetBalance.toFixed(2)} บาท</p>
+                <p className="text-sm text-emerald-100">ยอดคงเหลือสุทธิ {netBalance.toFixed(2)} บาท</p>
               </div>
             </div>
           </div>
         </div>
-      )}
+        )
+      })()}
     </div>
   )
 }
