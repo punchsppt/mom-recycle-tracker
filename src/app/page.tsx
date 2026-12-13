@@ -1182,10 +1182,10 @@ export default function Home() {
                 ${isLoading || ((entryMode === 'deduction' && !dedAmount && !customDedAmount.trim()) || (entryMode === 'topup' && parseFloat(topUpAmount) <= 0))
                   ? 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none'
                   : entryMode === 'waste'
-                  ? 'bg-[#8E7CC3] hover:bg-[#7B68B5] text-white shadow-sm'
+                    ? 'bg-[#7E6BB8] hover:bg-[#6D5AA6] text-white shadow-md'
                     : entryMode === 'deduction'
-                      ? 'bg-[#E07A8E] hover:bg-[#D16579] text-white shadow-sm'
-                      : 'bg-[#7E8CE0] hover:bg-[#6B7BD1] text-white shadow-sm'
+                      ? 'bg-[#D6657A] hover:bg-[#C25368] text-white shadow-md'
+                      : 'bg-[#6B79D1] hover:bg-[#5967BF] text-white shadow-md'
                 }`}
             >
               {isLoading ? (
@@ -1338,14 +1338,17 @@ export default function Home() {
                       <p className="text-xs font-medium text-slate-500 mt-0.5">คงเหลือ {runBal.toFixed(2)} บ.</p>
                     </div>
                     <button disabled={deletingId === entry.id} onClick={() => { if (entry.id !== deletingId) setDeleteId(entry.id) }}
-                      className={`flex-shrink-0 px-3 py-2 rounded-xl text-base font-semibold transition-all active:scale-[0.95] ${deletingId === entry.id
-                        ? 'bg-red-100 text-red-400 cursor-not-allowed'
-                        : 'text-rose-600 bg-red-50 hover:bg-red-100 hover:text-red-700'}`}
+                      className={`flex-shrink-0 w-9 h-9 rounded-xl flex items-center justify-center transition-colors active:scale-[0.95] ${deletingId === entry.id
+                        ? 'bg-red-50 text-red-300 cursor-not-allowed'
+                        : 'bg-rose-50/80 hover:bg-rose-100 text-rose-500'}`}
                       aria-label="ลบรายการ" title="ลบรายการ">
                       {deletingId === entry.id ? (
                         <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
                       ) : (
-                        'ลบ'
+                        <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                          <path d="M3 6h14M7 6V4a1 1 0 011-1h4a1 1 0 011 1v2M8 6v9a1 1 0 001 1h2a1 1 0 001-1V6"/>
+                          <path d="M4 6l1 10a1 1 0 001 1h8a1 1 0 001-1l1-10"/>
+                        </svg>
                       )}
                     </button>
                   </div>
