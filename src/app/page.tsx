@@ -205,6 +205,7 @@ export default function Home() {
   const [manualTotal, setManualTotal]     = useState<number | null>(null)
   const [isLoading, setIsLoading]         = useState(false)
   const [submitStatus, setSubmitStatus]   = useState<'idle' | 'success'>('idle')
+  const [toastNetBalance, setToastNetBalance] = useState<number>(0)
   const [errors, setErrors]               = useState<string[]>([])
 
   // Photo state (compressed blob stored here, not original file)
@@ -472,6 +473,13 @@ export default function Home() {
 
       const res = await fetch('/api/records', { method: 'POST', body })
       if (res.ok) {
+        // Compute current net balance for the toast
+        const wasteIncome = entries.filter(e => e._type === 'ขายขยะ').reduce((s, e) => s + (e.total ?? 0), 0)
+        const topUpIncome = entries.filter(e => e._type === 'เติมเงิน').reduce((s, e) => s + (e.total ?? 0), 0)
+        const deductionExpense = entries.filter(e => e._type === 'หักฌาปนกิจ').reduce((s, e) => s + (e.total ?? 0), 0)
+        const netBalance = wasteIncome + topUpIncome - deductionExpense
+
+        setToastNetBalance(netBalance)
         setSubmitStatus('success')
         setTimeout(async () => {
           const d = new Date()
@@ -480,6 +488,8 @@ export default function Home() {
           await fetchRecords()
           // Trigger scroll to history now that entries are refreshed
           setShouldScrollAfterSave(true)
+          // Auto-dismiss toast after 3.5 s total
+          setTimeout(() => setSubmitStatus('idle'), 3500)
         }, 2200)
       } else {
         const err = await res.json().catch(() => ({}))
@@ -664,16 +674,6 @@ export default function Home() {
       </section>
 
       <div className="mx-auto max-w-md px-4 pb-14 space-y-5">
-
-        {/* Success Banner */}
-        {submitStatus === 'success' && (
-          <div className="relative overflow-hidden rounded-2xl bg-emerald-50 border border-emerald-200 p-4 text-center">
-            <div className="shimmer-border absolute inset-0 pointer-events-none rounded-2xl" style={{ boxShadow: 'inset 0 0 0 2px rgba(16,185,129,0.2)' }} />
-            <div className="inline-flex items-center justify-center w-12 h-12 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-full text-white text-xl mb-2 shadow-md">{'\u2713'}</div>
-            <p className="text-lg font-bold text-emerald-700">บันทึกเรียบร้อยแล้ว!</p>
-            <p className="text-sm text-emerald-600 mt-0.5">รอแป๊บเดียว ข้อมูลจะถูกส่งไปยัง Notion</p>
-          </div>
-        )}
 
         {/* ═══════ HERO SUMMARY CARD ═══════ */}
         {(() => {
@@ -1249,6 +1249,27 @@ export default function Home() {
             </button>
             <img src={lightboxUrl} alt="ใบเสร็จ"
               className="max-w-[92vw] max-h-[80vh] object-contain rounded-2xl shadow-2xl" />
+          </div>
+        </div>
+      )}
+
+      {/* ═══════ FLOATING SUCCESS TOAST ═══════ */}
+      {submitStatus === 'success' && (
+        <div className="fixed top-4 left-4 right-4 z-50 mx-auto max-w-md">
+          <div className="relative rounded-2xl bg-emerald-600 text-white p-4 shadow-xl shadow-emerald-600/30">
+            {/* Close button */}
+            <button type="button" onClick={() => setSubmitStatus('idle')}
+              className="absolute top-3 right-3 w-7 h-7 flex items-center justify-center rounded-full bg-white/20 hover:bg-white/30 transition-colors active:scale-[0.92]">
+              <span className="text-sm leading-none">&times;</span>
+            </button>
+            {/* Icon + Text */}
+            <div className="flex items-center gap-3">
+              <div className="flex-shrink-0 w-10 h-10 rounded-full bg-white/20 flex items-center justify-center text-lg font-bold">{'\u2713'}</div>
+              <div>
+                <p className="font-bold text-base">บันทึกเรียบร้อยแล้ว!</p>
+                <p className="text-sm text-emerald-100">ยอดคงเหลือสุทธิ {toastNetBalance.toFixed(2)} บาท</p>
+              </div>
+            </div>
           </div>
         </div>
       )}
