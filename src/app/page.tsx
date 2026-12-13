@@ -790,93 +790,75 @@ export default function Home() {
               </div>
 
               {summaryScope === 'month' ? (
-                <>
-                  <div className="flex items-center justify-between mb-4">
-                    <button onClick={() => changeMonth(-1)} aria-label="เดือนก่อนหน้า"
-                      className="flex items-center gap-1 text-white/60 hover:text-white px-2 py-1.5 rounded-xl hover:bg-white/10 active:bg-white/15 transition-all">
-                      <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 3L6 9l6 6"/></svg>
-                      <span className="hidden sm:inline text-sm font-medium">ก่อนหน้า</span>
-                    </button>
-                    <span className="text-sm font-semibold text-white/90 bg-white/15 backdrop-blur-sm rounded-full px-4 py-1.5">
-                      {MONTHS_TH[month - 1]} {thaiYear(year)}
-                    </span>
-                    <button onClick={() => changeMonth(1)} aria-label="เดือนถัดไป"
-                      className="flex items-center gap-1 text-white/60 hover:text-white px-2 py-1.5 rounded-xl hover:bg-white/10 active:bg-white/15 transition-all">
-                      <span className="hidden sm:inline text-sm font-medium">ถัดไป</span>
-                      <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M6 3l6 6-6 6"/></svg>
-                    </button>
-                  </div>
-                  <p className="text-sm font-medium text-white/70 mb-1">ยอดสุทธิประจำเดือน</p>
-                  <p className="text-[40px] leading-[1.1] font-bold tracking-tight">{mNetBalance.toFixed(2)}</p>
-                  <div className="mt-1 flex items-center justify-between">
-                    <span className="text-xs text-white/50">รายเดือน {MONTHS_TH[month - 1]} {thaiYear(year)}</span>
-                    <span className="text-xs font-medium bg-white/15 text-white/95 px-2.5 py-1 rounded-full">เงินในบัญชีรวม {allTimeNetBalance.toFixed(2)} บ.</span>
-                  </div>
-                  <div className="space-y-1 mt-3 text-sm">
-                    <div className="flex items-center justify-between text-white/90">
-                      <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-emerald-300 inline-block"></span> ขายขยะ ({displayRecords.filter(e => e._type === 'ขายขยะ').length} ครั้ง)</span>
-                      <span className="font-bold">+{mWasteIncome.toFixed(2)}</span>
-                    </div>
-                    <div className="flex items-center justify-between text-white/90">
-                      <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-blue-300 inline-block"></span> เติมเงิน ({displayRecords.filter(e => e._type === 'เติมเงิน').length} ครั้ง)</span>
-                      <span className="font-bold">+{mTopUpIncome.toFixed(2)}</span>
-                    </div>
-                    <div className="flex items-center justify-between text-white/90 border-t border-white/20 pt-1">
-                      <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-red-300 inline-block"></span> หักฌาปนกิจ ({displayRecords.filter(e => e._type === 'หักฌาปนกิจ').length} ครั้ง)</span>
-                      <span className="font-bold">-{mDeductionExpense.toFixed(2)}</span>
-                    </div>
-                  </div>
-                  <div className="mt-2 flex items-center justify-between">
-                    <span onClick={() => { setHistoryFilter('month'); historySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}
-                      className="inline-flex items-center gap-1 px-3 py-1 bg-white/15 backdrop-blur-sm rounded-full text-xs font-semibold text-white/90 cursor-pointer hover:bg-white/25 transition-colors select-none"
-                      title="ดูรายการเดือนนี้">
-                      รวม {mTotalTrips} รายการ
-                    </span>
-                    <button onClick={() => { setHistoryFilter('month'); historySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}
-                      className="text-xs font-medium text-white/60 hover:text-white/90 transition-colors">
-                      ดูรายการ →
-                    </button>
-                  </div>
-                </>
+                <div className="flex items-center justify-between h-10 mb-4">
+                  <button onClick={() => changeMonth(-1)} aria-label="เดือนก่อนหน้า"
+                    className="flex items-center gap-1 text-white/60 hover:text-white px-2 py-1.5 rounded-xl hover:bg-white/10 active:bg-white/15 transition-all">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 3L6 9l6 6"/></svg>
+                    <span className="hidden sm:inline text-sm font-medium">ก่อนหน้า</span>
+                  </button>
+                  <span className="text-sm font-semibold text-white/90 bg-white/15 backdrop-blur-sm rounded-full px-4 py-1.5">
+                    {MONTHS_TH[month - 1]} {thaiYear(year)}
+                  </span>
+                  <button onClick={() => changeMonth(1)} aria-label="เดือนถัดไป"
+                    className="flex items-center gap-1 text-white/60 hover:text-white px-2 py-1.5 rounded-xl hover:bg-white/10 active:bg-white/15 transition-all">
+                    <span className="hidden sm:inline text-sm font-medium">ถัดไป</span>
+                    <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M6 3l6 6-6 6"/></svg>
+                  </button>
+                </div>
               ) : (
-                <>
-                  <div className="min-h-[36px] flex items-center justify-center mb-4">
-                    <span className="text-xs font-semibold text-white/80 bg-white/15 backdrop-blur-sm rounded-full px-3 py-1">{earliestDateFormatted ? `${earliestDateFormatted} - ปัจจุบัน` : 'ตั้งแต่เริ่มทำบัญชี'}</span>
-                  </div>
-                  <p className="text-sm font-medium text-white/70 mb-1">ยอดเงินคงเหลือทั้งบัญชี</p>
-                  <p className="text-[40px] leading-[1.1] font-bold tracking-tight">{aNetBalance.toFixed(2)}</p>
-                  <div className="space-y-1 mt-3 text-sm">
-                    <div className="flex items-center justify-between text-white/90">
-                      <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-emerald-300 inline-block"></span> ขายขยะ ({aEntries.filter(e => e._type === 'ขายขยะ').length} ครั้ง)</span>
-                      <span className="font-bold">+{aWasteIncome.toFixed(2)}</span>
-                    </div>
-                    <div className="flex items-center justify-between text-white/90">
-                      <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-blue-300 inline-block"></span> เติมเงิน ({aEntries.filter(e => e._type === 'เติมเงิน').length} ครั้ง)</span>
-                      <span className="font-bold">+{aTopUpIncome.toFixed(2)}</span>
-                    </div>
-                    <div className="flex items-center justify-between text-white/90 border-t border-white/20 pt-1">
-                      <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-red-300 inline-block"></span> หักฌาปนกิจ ({aEntries.filter(e => e._type === 'หักฌาปนกิจ').length} ครั้ง)</span>
-                      <span className="font-bold">-{aDeductionExpense.toFixed(2)}</span>
-                    </div>
-                  </div>
-                  {/* Equal-height sub-row — matches month mode */}
-                  <div className="min-h-[32px] flex items-center justify-between mt-2">
-                    <span className="text-xs text-white/50">ยอดสะสมทั้งหมด</span>
-                    <span className="text-xs font-medium bg-white/15 text-white/95 px-2.5 py-1 rounded-full">อัปเดตล่าสุด {latestDateFormatted || 'วันนี้'}</span>
-                  </div>
-                  <div className="mt-2 flex items-center justify-between">
-                    <span onClick={() => { setHistoryFilter('all'); historySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}
-                      className="inline-flex items-center gap-1 px-3 py-1 bg-white/15 backdrop-blur-sm rounded-full text-xs font-semibold text-white/90 cursor-pointer hover:bg-white/25 transition-colors select-none"
-                      title="ดูรายการทั้งหมด">
-                      รวม {aTotalRecords} รายการ
-                    </span>
-                    <button onClick={() => { setHistoryFilter('all'); historySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}
-                      className="text-xs font-medium text-white/60 hover:text-white/90 transition-colors">
-                      ดูรายการ →
-                    </button>
-                  </div>
-                </>
+                <div className="h-10 flex items-center justify-center mb-4">
+                  <span className="text-xs font-semibold text-white/80 bg-white/15 backdrop-blur-sm rounded-full px-3 py-1">{earliestDateFormatted ? `${earliestDateFormatted} - ปัจจุบัน` : 'ตั้งแต่เริ่มทำบัญชี'}</span>
+                </div>
               )}
+
+              {/* Row 3: Main label + balance */}
+              <p className="text-sm font-medium text-white/70 mb-1">
+                {summaryScope === 'month' ? 'ยอดสุทธิประจำเดือน' : 'ยอดเงินคงเหลือทั้งบัญชี'}
+              </p>
+              <p className="text-[40px] leading-[1.1] font-bold tracking-tight">
+                {summaryScope === 'month' ? mNetBalance.toFixed(2) : aNetBalance.toFixed(2)}
+              </p>
+
+              {/* Row 4: Sub-row — always directly below balance, ABOVE breakdown rows */}
+              <div className="min-h-[32px] flex items-center justify-between mt-2">
+                <span className="text-xs text-white/50">
+                  {summaryScope === 'month' ? `รายเดือน ${MONTHS_TH[month - 1]} ${thaiYear(year)}` : 'ยอดสะสมทั้งหมด'}
+                </span>
+                <span className="text-xs font-medium bg-white/15 text-white/95 px-2.5 py-1 rounded-full">
+                  {summaryScope === 'month'
+                    ? `เงินในบัญชีรวม ${allTimeNetBalance.toFixed(2)} บ.`
+                    : `อัปเดตล่าสุด ${latestDateFormatted || 'วันนี้'}`}
+                </span>
+              </div>
+
+              {/* Row 5: Breakdown rows (always same structure, different data source) */}
+              <div className="space-y-1 mt-3 text-sm">
+                <div className="flex items-center justify-between text-white/90">
+                  <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-emerald-300 inline-block"></span> ขายขยะ ({summaryScope === 'month' ? displayRecords.filter(e => e._type === 'ขายขยะ').length : aEntries.filter(e => e._type === 'ขายขยะ').length} ครั้ง)</span>
+                  <span className="font-bold">+{(summaryScope === 'month' ? mWasteIncome : aWasteIncome).toFixed(2)}</span>
+                </div>
+                <div className="flex items-center justify-between text-white/90">
+                  <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-blue-300 inline-block"></span> เติมเงิน ({summaryScope === 'month' ? displayRecords.filter(e => e._type === 'เติมเงิน').length : aEntries.filter(e => e._type === 'เติมเงิน').length} ครั้ง)</span>
+                  <span className="font-bold">{(summaryScope === 'month' ? mTopUpIncome : aTopUpIncome).toFixed(2)}</span>
+                </div>
+                <div className="flex items-center justify-between text-white/90 border-t border-white/20 pt-1">
+                  <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-red-300 inline-block"></span> หักฌาปนกิจ ({summaryScope === 'month' ? displayRecords.filter(e => e._type === 'หักฌาปนกิจ').length : aEntries.filter(e => e._type === 'หักฌาปนกิจ').length} ครั้ง)</span>
+                  <span className="font-bold">-{(summaryScope === 'month' ? mDeductionExpense : aDeductionExpense).toFixed(2)}</span>
+                </div>
+              </div>
+
+              {/* Row 6: Footer */}
+              <div className="mt-2 flex items-center justify-between">
+                <span onClick={() => { setHistoryFilter(summaryScope); historySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}
+                  className="inline-flex items-center gap-1 px-3 py-1 bg-white/15 backdrop-blur-sm rounded-full text-xs font-semibold text-white/90 cursor-pointer hover:bg-white/25 transition-colors select-none"
+                  title={summaryScope === 'month' ? 'ดูรายการเดือนนี้' : 'ดูรายการทั้งหมด'}>
+                  รวม {summaryScope === 'month' ? mTotalTrips : aTotalRecords} รายการ
+                </span>
+                <button onClick={() => { setHistoryFilter(summaryScope); historySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}
+                  className="text-xs font-medium text-white/60 hover:text-white/90 transition-colors">
+                  ดูรายการ →
+                </button>
+              </div>
             </div>
           </div>
           )
