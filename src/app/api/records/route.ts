@@ -8,6 +8,24 @@ const CONTENT_TYPE = 'application/json'
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
+// Extract an image URL from Notion's Receipt property regardless of source type
+function extractReceiptUrl(files: Array<{ type?: string; file_upload_id?: string; external?: { url?: string }; file?: { url?: string } }> | undefined): string | null {
+  if (!files || files.length === 0) return null
+  for (const f of files) {
+    if (f.type === 'external' && f.external?.url) return f.external.url
+    if (f.type === 'file' && f.file?.url) return f.file.url
+    if (f.type === 'file_upload' && f.file_upload_id) return f.file_upload_id
+  }
+  return null
+}
+
+// Extract a record type from Notion properties — default "ขายขยะ" for older records
+function extractRecordType(props: Record<string, unknown> | undefined): string {
+  const t = props?.Type as { type?: string; select?: { name?: string } } | undefined
+  if (t?.type === 'select' && t.select?.name) return t.select.name
+  return 'ขายขยะ' // fallback: treat empty Type as waste sale
+}
+
 async function notionFetch(path: string, body?: unknown, extraHeaders?: Record<string, string>) {
   const res = await fetch(`https://api.notion.com/v1${path}`, {
     method: 'POST',
@@ -121,7 +139,29 @@ export async function GET(request: Request) {
       return NextResponse.json(map)
     }
 
-    return NextResponse.json(results)
+    // Enrich results with computed fields the frontend consumes
+    const enriched = results.map((r: any) => {
+      const props = r.properties || {}
+      const fileArr = props.Receipt?.files as Array<{
+        type?: string; external?: { url?: string }; file_upload_id?: string;
+      }> | undefined
+      let receiptUrl: string | null = null
+      if (Array.isArray(fileArr)) {
+        for (const f of fileArr) {
+          if (f.type === 'external' && f.external?.url) receiptUrl = f.external.url
+          else if (f.type === 'file_upload' && f.file_upload_id) {
+            // Construct the Notion file-download URL from the upload ID
+            receiptUrl = `https://storage.notion.so/s/cdn.download?id=${f.file_upload_id}&name=${encodeURIComponent(f.file_upload_id)}`
+          }
+        }
+      }
+      return {
+        ...r,
+        _receiptUrl: receiptUrl,
+        _type: extractRecordType(props),
+      }
+    })
+    return NextResponse.json(enriched)
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to fetch records'
     console.error('GET /api/records error:', message)
@@ -132,64 +172,67 @@ export async function GET(request: Request) {
 // ── POST ─────────────────────────────────────────────────────────────
 
 export async function POST(request: Request) {
-  // Read body exactly ONCE based on content-type — no fallbacks, no nested reads
   const contentType = request.headers.get('content-type') ?? ''
-  let item = ''
-  let date = ''
-  let weight = 0
-  let pricePerKg = 0
-  let total = 0
+
+  // ── Parse body EXACTLY ONCE (either multipart or JSON, never both) ──
+  let item: string = ''
+  let date: string = ''
+  let weight: number = 0
+  let pricePerKg: number = 0
+  let total: number = 0
+  let typeValue: string = 'ขายขยะ'
   let receiptFile: File | null = null
 
   if (contentType.includes('multipart/form-data')) {
-    const formData = await request.formData()
-    item = String(formData.get('item') ?? '')
-    date = String(formData.get('date') ?? '')
-    weight = Number(formData.get('weight') ?? 0)
-    pricePerKg = Number(formData.get('pricePerKg') ?? 0)
-    total = Number(formData.get('total') ?? 0)
-    const file = formData.get('receipt')
-    if (file instanceof File && file.size > 0) {
-      receiptFile = file
+    const fd = await request.formData()
+    item      = String(fd.get('item') ?? '')
+    date      = String(fd.get('date') ?? '')
+    weight    = Number(fd.get('weight') ?? 0)
+    pricePerKg = Number(fd.get('pricePerKg') ?? 0)
+    total     = Number(fd.get('total') ?? 0)
+    typeValue = String(fd.get('type') ?? 'ขายขยะ') || 'ขายขยะ'
+    const fileField = fd.get('receipt_image')
+    if (fileField instanceof File && fileField.size > 0) {
+      receiptFile = fileField
     }
   } else {
-    const data = await request.json()
-    item = String(data.item ?? '')
-    date = String(data.date ?? '')
-    weight = Number(data.weight ?? 0)
-    pricePerKg = Number(data.pricePerKg ?? 0)
-    total = Number(data.total ?? 0)
+    const json = await request.json() as Record<string, unknown>
+    item      = String(json.item ?? '')
+    date      = String(json.date ?? '')
+    weight    = Number(json.weight ?? 0)
+    pricePerKg = Number(json.pricePerKg ?? 0)
+    total     = Number(json.total ?? 0)
+    typeValue = String((json.type ?? '') as string || '') || 'ขายขยะ'
   }
 
-  // Validate required fields
   if (!date || !item) {
     return NextResponse.json({ error: 'กรุณากรอกวันที่และชื่อประเภทขยะ' }, { status: 400 })
   }
 
+  // Build Notion page properties with Type field
   const properties: Record<string, unknown> = {
     Item:       { title: [{ text: { content: item } }] },
     Date:       { date: { start: date } },
     Weight:     !isNaN(weight) && weight > 0 ? { number: weight } : null,
     PricePerKg: !isNaN(pricePerKg) && pricePerKg > 0 ? { number: pricePerKg } : null,
     Total:      !isNaN(total) && total >= 0 ? { number: total } : null,
+    Type:       { select: { name: typeValue } },
   }
 
-  // Upload receipt image to Notion if present
+  // Upload receipt image to Notion via File Upload API
   if (receiptFile) {
-    const buffer = new Uint8Array(await receiptFile.arrayBuffer())
-    if (buffer.length > 0 && buffer.length < 5 * 1024 * 1024) {
-      const fileUploadId = await uploadFileToNotion(buffer)
-      properties.Receipt = { files: [{ type: 'file_upload', file_upload_id: fileUploadId }] }
+    const buf = new Uint8Array(await receiptFile.arrayBuffer())
+    if (buf.length > 0 && buf.length < 5 * 1024 * 1024) {
+      const fileId = await uploadFileToNotion(buf)
+      properties.Receipt = { files: [{ type: 'file_upload', file_upload_id: fileId }] }
     }
   }
 
-  // Clean null-valued properties
-  Object.keys(properties).forEach(key => {
-    if (properties[key] === null) delete properties[key]
-  })
+  // Remove null property values
+  Object.keys(properties).forEach(k => { if (properties[k] === null) delete properties[k] })
 
-  // Create page in Notion
-  const response = await fetch(`https://api.notion.com/v1/pages`, {
+  // Create Notion page
+  const resp = await fetch(`https://api.notion.com/v1/pages`, {
     method: 'POST',
     headers: {
       Authorization: NOTION_AUTH,
@@ -199,13 +242,13 @@ export async function POST(request: Request) {
     body: JSON.stringify({ parent: { database_id: DATABASE_ID }, properties }),
   })
 
-  if (!response.ok) {
-    const errorText = await response.text()
-    console.error('Notion pages.create error:', errorText)
-    return NextResponse.json({ error: 'Notion API error: ' + errorText.slice(0, 200) }, { status: 500 })
+  if (!resp.ok) {
+    const txt = await resp.text()
+    console.error('Notion pages.create error:', txt)
+    return NextResponse.json({ error: 'Notion API error: ' + txt.slice(0, 200) }, { status: 500 })
   }
 
-  const data = await response.json()
+  const data = await resp.json()
   return NextResponse.json(data, { status: 201 })
 }
 

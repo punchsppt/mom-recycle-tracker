@@ -12,6 +12,7 @@ type Entry = {
   pricePerKg: number | null
   total: number | null
   receiptUrl?: string | null
+  _type?: string // populated from backend enrichment
 }
 
 interface LatestPriceInfo {
@@ -73,13 +74,23 @@ function notioPageToEntry(page: Record<string, unknown>): Entry {
     const f = filesProp.files[0]
     if (f.type === 'external' && f.external?.url) receiptUrl = f.external.url
   }
+  // Extract record type from backend enrichment or Notion properties directly
+  const entryType = (page as any)._type || extractRecordType(props)
   return {
     id: String((page as any).id || ''),
     item: getText('Item'), date: getDate('Date'),
     weight: getNumber('Weight'), pricePerKg: getNumber('PricePerKg'), total: getNumber('Total'),
-    receiptUrl,
+    receiptUrl, _type: entryType,
   }
 }
+
+// Helper to extract record type from Notion Type property — default "ขายขยะ" for older records
+function extractRecordType(props: Record<string, unknown> | undefined): string {
+  const t = props?.Type as { type?: string; select?: { name?: string } } | undefined
+  if (t?.type === 'select' && t.select?.name) return t.select.name
+  return 'ขายขยะ'
+}
+
 
 // ── Thai locale helpers ─────────────────────────────────────────────
 
@@ -129,6 +140,54 @@ async function compressImage(file: File, maxWidth = 1000, quality = 0.7): Promis
   })
 }
 
+// ── Photo Upload Reusable Section ────────────────────────────────────
+
+interface PhotoUploadProps {
+  fileInputId: string
+  ref: React.RefObject<HTMLInputElement | null>
+  preview: string | null
+  fileName: string
+  onSelect: (e: React.ChangeEvent<HTMLInputElement>) => void
+  onRemove: () => void
+  label: string
+  modeColors: 'emerald' | 'red' | 'blue'
+}
+
+const PhotoUploadSection = ({ fileInputId, ref, preview, fileName, onSelect, onRemove, label, modeColors }: PhotoUploadProps) => {
+  const colors = {
+    emerald: { border: 'border-emerald-200', bg: 'bg-emerald-50/50', hoverBg: 'hover:bg-emerald-50/50', hoverBorder: 'hover:border-emerald-300', iconColor: 'text-emerald-500', text: 'text-emerald-600', textBg: 'text-emerald-700' },
+    red:    { border: 'border-red-200',     bg: 'bg-red-50/50',     hoverBg: 'hover:bg-red-50/50',     hoverBorder: 'hover:border-red-300',  iconColor: 'text-red-500',     text: 'text-red-600',      textBg: 'text-red-700' },
+    blue:   { border: 'border-blue-200',    bg: 'bg-blue-50/50',    hoverBg: 'hover:bg-blue-50/50',    hoverBorder: 'hover:border-blue-300',  iconColor: 'text-blue-500',    text: 'text-blue-600',     textBg: 'text-blue-700' },
+  }[modeColors]
+
+  return (
+    <div>
+      <label className="block text-sm font-semibold text-slate-500 mb-1.5">{label}</label>
+      {preview ? (
+        <div className={`relative rounded-2xl border-2 border-dashed ${colors.border} ${colors.bg} overflow-hidden group`}>
+          <img src={preview} alt="ตัวอย่างรูป" className="w-full max-h-48 object-contain rounded-xl" />
+          <button type="button" onClick={onRemove}
+            className="absolute top-2 right-2 flex items-center gap-1 px-3 py-1.5 bg-red-500 hover:bg-red-600 text-white text-sm font-semibold rounded-xl shadow-md transition-colors">
+            <svg width="14" height="14" viewBox="0 0 20 20" fill="none"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/></svg>
+            ลบรูป
+          </button>
+          {fileName && <p className="text-xs text-slate-400 mt-1 px-2 truncate">{fileName}</p>}
+        </div>
+      ) : (
+        <label htmlFor={fileInputId} className={`flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 ${colors.hoverBg} ${colors.hoverBorder} p-6 cursor-pointer transition-all`}>
+          <svg className={`w-10 h-10 text-slate-400 ${colors.iconColor}`} viewBox="0 0 24 24" fill="none">
+            <path d="M12 16V8m0 0L9 11m3-3l3 3M4 16a2 2 0 01-2-2v-4a2 2 0 012-2h16a2 2 0 012 2v4a2 2 0 01-2 2H4z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+            <path d="M8 14l-2 4h12l-3-6-2-2a2 2 0 00-2 0l-2 2z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+          </svg>
+          <span className="text-sm font-semibold text-slate-500">แตะเพื่อถ่ายรูปหรือเลือกไฟล์</span>
+          <span className="text-xs text-slate-400">JPEG, PNG • สูงสุด 10 MB</span>
+          <input id={fileInputId} ref={ref} type="file" accept="image/*" className="hidden" onChange={onSelect} />
+        </label>
+      )}
+    </div>
+  )
+}
+
 // ── Component ───────────────────────────────────────────────────────
 
 export default function Home() {
@@ -166,6 +225,24 @@ export default function Home() {
 
   // Latest price history from Notion — { categoryKey: { pricePerKg, date } }
   const [latestPrices, setLatestPrices] = useState<LatestPriceMap>({})
+
+  // Entry modes: waste sale / funeral deduction / top-up
+  const [entryMode, setEntryMode] = useState<'waste' | 'deduction' | 'topup'>('waste')
+
+  // Deduction mode state
+  const [dedAmount, setDedAmount] = useState<number | null>(null)
+  const [customDedAmount, setCustomDedAmount] = useState<string>('')
+  const [deceasedName, setDeceasedName] = useState<string>('')
+  const [dedPhotoFile, setDedPhotoFile] = useState<Blob | null>(null)
+  const [dedPhotoPreview, setDedPhotoPreview] = useState<string | null>(null)
+  const [dedPhotoFileName, setDedPhotoFileName] = useState<string>('')
+  const dedFileInputRef = useRef<HTMLInputElement>(null)
+
+  // Top-up mode state
+  const [topUpAmount, setTopUpAmount] = useState<string>('')
+  const [transferSlipFile, setTransferSlipFile] = useState<Blob | null>(null)
+  const [transferSlipPreview, setTransferSlipPreview] = useState<string | null>(null)
+  const transferFileInputRef = useRef<HTMLInputElement>(null)
 
   // Init on mount
   useEffect(() => {
@@ -279,13 +356,21 @@ export default function Home() {
     }
   }, [selectedItem])
 
-  // Validate form before submit
+  // Validate form before submit (mode-aware)
   const validate = (): boolean => {
     const errs: string[] = []
-    if (!effectiveItem.trim()) errs.push('กรุณาเลือกประเภทขยะ')
-    else if (effectiveItem === 'อื่นๆ' && !customItem.trim()) errs.push('กรุณาระบุชื่อประเภทขยะในช่องข้อความ')
-    if (isNaN(calcW) || calcW <= 0) errs.push('กรุณากรอกน้ำหนักมากกว่า 0')
-    if (isNaN(calcP) || calcP <= 0) errs.push('กรุณากรอกราคากิโลกรัมมากกว่า 0')
+    if (entryMode === 'waste') {
+      if (!effectiveItem.trim()) errs.push('กรุณาเลือกประเภทขยะ')
+      else if (effectiveItem === 'อื่นๆ' && !customItem.trim()) errs.push('กรุณาระบุชื่อประเภทขยะในช่องข้อความ')
+      if (isNaN(calcW) || calcW <= 0) errs.push('กรุณากรอกน้ำหนักมากกว่า 0')
+      if (isNaN(calcP) || calcP <= 0) errs.push('กรุณากรอกราคากิโลกรัมมากกว่า 0')
+    } else if (entryMode === 'deduction') {
+      const amt = dedAmount ?? (customDedAmount ? parseFloat(customDedAmount) : NaN)
+      if (isNaN(amt) || amt <= 0) errs.push('กรุณาเลือกหรือกรอกจำนวนเงิน')
+    } else if (entryMode === 'topup') {
+      const amt = parseFloat(topUpAmount)
+      if (isNaN(amt) || amt <= 0) errs.push('กรุณากรอกจำนวนเงินเติม')
+    }
     setErrors(errs)
     if (errs.length > 0) {
       setTimeout(() => document.querySelector('.validation-errors')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50)
@@ -293,22 +378,61 @@ export default function Home() {
     return errs.length === 0
   }
 
-  // Submit handler — supports both JSON and multipart/form-data
+  // Submit handler — supports both JSON and multipart/form-data (mode-aware)
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrors([])
     if (!validate()) return
     setIsLoading(true)
-    const totalVal = manualTotal ?? (isNaN(calcW) || isNaN(calcP) ? null : calcW * calcP)
 
     try {
+      let dateStr = ''
+      let itemStr = ''
+      let weightStr = ''
+      let priceStr = ''
+      let totalStr = ''
+      let typeStr = 'ขายขยะ'
+      let fileToUpload: Blob | null = null
+
+      if (entryMode === 'waste') {
+        const totalVal = manualTotal ?? (isNaN(calcW) || isNaN(calcP) ? null : calcW * calcP)
+        dateStr = formDate
+        itemStr = effectiveItem
+        weightStr = isNaN(calcW) ? '' : String(calcW)
+        priceStr = isNaN(calcP) ? '' : String(calcP)
+        totalStr = totalVal == null ? '' : String(Number(totalVal.toFixed(2)))
+        typeStr = 'ขายขยะ'
+        fileToUpload = photoFile
+      } else if (entryMode === 'deduction') {
+        const amt = dedAmount ?? (customDedAmount ? parseFloat(customDedAmount) : NaN)
+        if (isNaN(amt)) throw new Error('กรุณาเลือกหรือกรอกจำนวนเงิน')
+        dateStr = formDate
+        itemStr = deceasedName.trim() ? `หักฌาปนกิจ (${deceasedName.trim()})` : 'หักฌาปนกิจ'
+        weightStr = '0'
+        priceStr = '0'
+        totalStr = Number(amt).toFixed(2)
+        typeStr = 'หักฌาปนกิจ'
+        fileToUpload = dedPhotoFile
+      } else { // topup
+        const amt = parseFloat(topUpAmount)
+        if (isNaN(amt) || amt <= 0) throw new Error('กรุณากรอกจำนวนเงินเติม')
+        dateStr = formDate
+        itemStr = 'เติมเงินเข้าบัญชี'
+        weightStr = '0'
+        priceStr = '0'
+        totalStr = Number(amt).toFixed(2)
+        typeStr = 'เติมเงิน'
+        fileToUpload = transferSlipFile
+      }
+
       const body = new FormData()
-      body.append('date', formDate)
-      body.append('item', effectiveItem)
-      body.append('weight', isNaN(calcW) ? '' : String(calcW))
-      body.append('pricePerKg', isNaN(calcP) ? '' : String(calcP))
-      body.append('total', totalVal == null ? '' : String(Number(totalVal.toFixed(2))))
-      if (photoFile) body.append('receipt_image', photoFile)
+      body.append('date', dateStr)
+      body.append('item', itemStr)
+      body.append('weight', weightStr)
+      body.append('pricePerKg', priceStr)
+      body.append('total', totalStr)
+      body.append('type', typeStr)
+      if (fileToUpload) body.append('receipt_image', fileToUpload)
 
       const res = await fetch('/api/records', { method: 'POST', body })
       if (res.ok) {
@@ -324,7 +448,11 @@ export default function Home() {
         console.error('Upload failed:', err)
         setErrors(['เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง'])
       }
-    } catch(e) { console.error(e); setErrors(['เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง']) }
+    } catch(e: unknown) {
+      const msg = e instanceof Error ? e.message : 'เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง'
+      console.error(e)
+      setErrors([msg])
+    }
     finally { setIsLoading(false) }
   }
 
@@ -333,6 +461,11 @@ export default function Home() {
     setSelectedItem(''); setCustomItem(''); setWeight(''); setPricePerKg(''); setManualTotal(null)
     setPhotoFile(null); setPhotoPreview(null); setPhotoFileName('')
     if (fileInputRef.current) fileInputRef.current.value = ''
+    setDedAmount(null); setCustomDedAmount(''); setDeceasedName('')
+    setDedPhotoFile(null); setDedPhotoPreview(null); setDedPhotoFileName('')
+    setTopUpAmount(''); setTransferSlipFile(null); setTransferSlipPreview(null)
+    if (dedFileInputRef.current) dedFileInputRef.current.value = ''
+    if (transferFileInputRef.current) transferFileInputRef.current.value = ''
   }
 
   // Photo file selection
@@ -356,6 +489,47 @@ export default function Home() {
     if (photoPreview) URL.revokeObjectURL(photoPreview)
     setPhotoFile(null); setPhotoPreview(null); setPhotoFileName('')
     if (fileInputRef.current) fileInputRef.current.value = ''
+  }
+
+  // Deduction photo handlers
+  const handleDedPhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (!file.type.startsWith('image/')) { setErrors(['กรุณาเลือกไฟล์รูปภาพเท่านั้น']); return }
+    if (file.size > 10 * 1024 * 1024) { setErrors(['ขนาดไฟล์เกิน 10 MB กรุณาเลิกรูปที่เล็กกว่านี้']); return }
+    try {
+      const compressed = await compressImage(file, 1000, 0.7)
+      setDedPhotoFile(compressed as Blob)
+      setDedPhotoPreview(URL.createObjectURL(compressed))
+      setDedPhotoFileName(file.name)
+      setErrors([])
+    } catch { setErrors(['ไม่สามารถประมวลผลรูปภาพได้']) }
+  }
+
+  const removeDedPhoto = () => {
+    if (dedPhotoPreview) URL.revokeObjectURL(dedPhotoPreview)
+    setDedPhotoFile(null); setDedPhotoPreview(null); setDedPhotoFileName('')
+    if (dedFileInputRef.current) dedFileInputRef.current.value = ''
+  }
+
+  // Transfer slip photo handlers
+  const handleTransferSlipChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (!file.type.startsWith('image/')) { setErrors(['กรุณาเลือกไฟล์รูปภาพเท่านั้น']); return }
+    if (file.size > 10 * 1024 * 1024) { setErrors(['ขนาดไฟล์เกิน 10 MB กรุณาเลิกรูปที่เล็กกว่านี้']); return }
+    try {
+      const compressed = await compressImage(file, 1000, 0.7)
+      setTransferSlipFile(compressed as Blob)
+      setTransferSlipPreview(URL.createObjectURL(compressed))
+      setErrors([])
+    } catch { setErrors(['ไม่สามารถประมวลผลรูปภาพได้']) }
+  }
+
+  const removeTransferSlip = () => {
+    if (transferSlipPreview) URL.revokeObjectURL(transferSlipPreview)
+    setTransferSlipFile(null); setTransferSlipPreview(null)
+    if (transferFileInputRef.current) transferFileInputRef.current.value = ''
   }
 
   // Delete dedup + toast helper
@@ -392,7 +566,7 @@ export default function Home() {
     setYear(y); setMonth(m)
   }
 
-  const monthlyTotal = entries.reduce((s, e) => s + (e.total ?? 0), 0)
+  // Unused — replaced by per-type breakdown in the new summary card
 
   // ── Render ───────────────────────────────────────────────────────
 
@@ -459,40 +633,102 @@ export default function Home() {
         )}
 
         {/* ═══════ HERO SUMMARY CARD ═══════ */}
-        <div className="bg-gradient-to-br from-emerald-600 via-emerald-600 to-teal-700 rounded-3xl p-5 shadow-xl shadow-emerald-600/20 text-white relative overflow-hidden">
-          <div className="absolute -top-8 -right-8 w-32 h-32 rounded-full bg-white/[0.07]" />
-          <div className="absolute -bottom-12 -left-12 w-40 h-40 rounded-full bg-white/[0.05]" />
-          <div className="relative">
-            <div className="flex items-center justify-between mb-5">
-              <button onClick={() => changeMonth(-1)} aria-label="เดือนก่อนหน้า"
-                className="flex items-center gap-1 text-white/60 hover:text-white px-2 py-1.5 rounded-xl hover:bg-white/10 active:bg-white/15 transition-all">
-                <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 3L6 9l6 6"/></svg>
-                <span className="hidden sm:inline text-sm font-medium">ก่อนหน้า</span>
-              </button>
-              <span className="text-sm font-semibold text-white/90 bg-white/15 backdrop-blur-sm rounded-full px-4 py-1.5">
-                {MONTHS_TH[month - 1]} {thaiYear(year)}
-              </span>
-              <button onClick={() => changeMonth(1)} aria-label="เดือนถัดไป"
-                className="flex items-center gap-1 text-white/60 hover:text-white px-2 py-1.5 rounded-xl hover:bg-white/10 active:bg-white/15 transition-all">
-                <span className="hidden sm:inline text-sm font-medium">ถัดไป</span>
-                <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M6 3l6 6-6 6"/></svg>
-              </button>
-            </div>
-            <p className="text-sm font-medium text-white/70 mb-1">ยอดขายรวมเดือนนี้</p>
-            <p className="text-[40px] leading-[1.1] font-bold tracking-tight">{monthlyTotal.toFixed(2)}</p>
-            <div className="flex items-center gap-2 mt-2">
-              <span className="inline-flex items-center gap-1 px-3 py-1 bg-white/15 backdrop-blur-sm rounded-full text-xs font-semibold text-white/90">
-                ขายไป {entries.length} ครั้ง
-              </span>
+        {(() => {
+          const wasteIncome = entries.filter(e => e._type === 'ขายขยะ').reduce((s, e) => s + (e.total ?? 0), 0)
+          const topUpIncome = entries.filter(e => e._type === 'เติมเงิน').reduce((s, e) => s + (e.total ?? 0), 0)
+          const deductionExpense = entries.filter(e => e._type === 'หักฌาปนกิจ').reduce((s, e) => s + (e.total ?? 0), 0)
+          const netBalance = wasteIncome + topUpIncome - deductionExpense
+          const totalTrips = entries.length
+
+          return (
+          <div className="bg-gradient-to-br from-emerald-600 via-emerald-600 to-teal-700 rounded-3xl p-5 shadow-xl shadow-emerald-600/20 text-white relative overflow-hidden">
+            <div className="absolute -top-8 -right-8 w-32 h-32 rounded-full bg-white/[0.07]" />
+            <div className="absolute -bottom-12 -left-12 w-40 h-40 rounded-full bg-white/[0.05]" />
+            <div className="relative">
+              <div className="flex items-center justify-between mb-4">
+                <button onClick={() => changeMonth(-1)} aria-label="เดือนก่อนหน้า"
+                  className="flex items-center gap-1 text-white/60 hover:text-white px-2 py-1.5 rounded-xl hover:bg-white/10 active:bg-white/15 transition-all">
+                  <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 3L6 9l6 6"/></svg>
+                  <span className="hidden sm:inline text-sm font-medium">ก่อนหน้า</span>
+                </button>
+                <span className="text-sm font-semibold text-white/90 bg-white/15 backdrop-blur-sm rounded-full px-4 py-1.5">
+                  {MONTHS_TH[month - 1]} {thaiYear(year)}
+                </span>
+                <button onClick={() => changeMonth(1)} aria-label="เดือนถัดไป"
+                  className="flex items-center gap-1 text-white/60 hover:text-white px-2 py-1.5 rounded-xl hover:bg-white/10 active:bg-white/15 transition-all">
+                  <span className="hidden sm:inline text-sm font-medium">ถัดไป</span>
+                  <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M6 3l6 6-6 6"/></svg>
+                </button>
+              </div>
+              <p className="text-sm font-medium text-white/70 mb-1">ยอดคงเหลือสุทธิ</p>
+              <p className="text-[40px] leading-[1.1] font-bold tracking-tight">{netBalance.toFixed(2)}</p>
+              <div className="space-y-1 mt-3 text-sm">
+                <div className="flex items-center justify-between text-white/90">
+                  <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-emerald-300 inline-block"></span> ขายขยะ ({entries.filter(e => e._type === 'ขายขยะ').length} ครั้ง)</span>
+                  <span className="font-bold">+{wasteIncome.toFixed(2)}</span>
+                </div>
+                {topUpIncome > 0 && (
+                  <div className="flex items-center justify-between text-white/90">
+                    <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-blue-300 inline-block"></span> เติมเงิน</span>
+                    <span className="font-bold">+{topUpIncome.toFixed(2)}</span>
+                  </div>
+                )}
+                {deductionExpense > 0 && (
+                  <div className="flex items-center justify-between text-white/90 border-t border-white/20 pt-1">
+                    <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-red-300 inline-block"></span> หักฌาปนกิจ</span>
+                    <span className="font-bold">-{deductionExpense.toFixed(2)}</span>
+                  </div>
+                )}
+              </div>
+              <div className="mt-2">
+                <span className="inline-flex items-center gap-1 px-3 py-1 bg-white/15 backdrop-blur-sm rounded-full text-xs font-semibold text-white/90">
+                  รวม {totalTrips} รายการ
+                </span>
+              </div>
             </div>
           </div>
-        </div>
+          )
+        })()}
 
         {/* ═══════ ENTRY FORM CARD ═══════ */}
         <div className="bg-white rounded-3xl shadow-sm shadow-slate-200/60 border border-slate-200/60 p-5">
           <div className="flex items-center gap-2.5 mb-4">
             <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-base">📝</div>
-            <h2 className="text-lg font-bold text-slate-800">รายการขายใหม่</h2>
+            <h2 className="text-lg font-bold text-slate-800">บันทึกรายการใหม่</h2>
+          </div>
+
+          {/* ── Mode Tabs ── */}
+          <div className="grid grid-cols-3 gap-2.5 mb-5" role="tablist" aria-label="โหมดรายการ">
+            <button role="tab" aria-selected={entryMode === 'waste'}
+              onClick={() => setEntryMode('waste')}
+              className={`flex flex-col items-center gap-1.5 py-3.5 px-3 rounded-2xl border-2 font-bold text-sm transition-all active:scale-[0.97] ${
+                entryMode === 'waste'
+                  ? 'bg-emerald-500 border-emerald-500 text-white shadow-md shadow-emerald-500/25'
+                  : 'bg-white border-slate-200 text-slate-500 hover:border-emerald-300 hover:bg-emerald-50'}`}
+            >
+              <span className="text-xl">♻️</span>
+              <span className="leading-tight">ขายขยะ</span>
+            </button>
+            <button role="tab" aria-selected={entryMode === 'deduction'}
+              onClick={() => setEntryMode('deduction')}
+              className={`flex flex-col items-center gap-1.5 py-3.5 px-3 rounded-2xl border-2 font-bold text-sm transition-all active:scale-[0.97] ${
+                entryMode === 'deduction'
+                  ? 'bg-red-500 border-red-500 text-white shadow-md shadow-red-500/25'
+                  : 'bg-white border-slate-200 text-slate-500 hover:border-red-300 hover:bg-red-50'}`}
+            >
+              <span className="text-xl">🕯️</span>
+              <span className="leading-tight">หักฌาปนกิจ</span>
+            </button>
+            <button role="tab" aria-selected={entryMode === 'topup'}
+              onClick={() => setEntryMode('topup')}
+              className={`flex flex-col items-center gap-1.5 py-3.5 px-3 rounded-2xl border-2 font-bold text-sm transition-all active:scale-[0.97] ${
+                entryMode === 'topup'
+                  ? 'bg-blue-500 border-blue-500 text-white shadow-md shadow-blue-500/25'
+                  : 'bg-white border-slate-200 text-slate-500 hover:border-blue-300 hover:bg-blue-50'}`}
+            >
+              <span className="text-xl">💰</span>
+              <span className="leading-tight">เติมเงิน</span>
+            </button>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-5">
@@ -523,169 +759,242 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Category Pills */}
-            <div>
-              <label className="block text-sm font-semibold text-slate-500 mb-1.5">ประเภทขยะ</label>
-              <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="ประเภทขยะ">
-                {CATEGORIES.map(cat => {
-                  const selected = selectedItem === cat.key
-                  // Show latest recorded price on unselected pills, falling back to default
-                  const displayPrice = latestPrices[cat.key]?.pricePerKg ?? cat.defaultPrice
-                  return (
-                    <button key={cat.key} type="button"
-                      onClick={() => handleCategorySelect(cat.key)}
-                      role="radio" aria-checked={selected} aria-label={cat.key}
-                      className={`
-                        relative flex flex-col items-start gap-1.5 p-3.5 rounded-2xl border-2
-                        transition-all duration-200 select-none touch-manipulation
-                        ${selected
-                          ? cat.activeBg + ' ' + cat.activeBorder + ' text-white shadow-md'
-                          : cat.inactiveBg + ' ' + cat.inactiveBorder + ' text-slate-700 hover:border-emerald-300 hover:shadow-sm'
-                        }`}
-                    >
-                      <span className="text-2xl leading-none">{cat.icon}</span>
-                      <span className="text-sm font-semibold leading-snug">{cat.key}</span>
-                      {selectedCat === cat && (
-                        <div className="absolute top-2 right-2 w-5 h-5 bg-white/30 rounded-full flex items-center justify-center">
-                          <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2.5 6l2.5 2.5L9.5 3.5" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                        </div>
-                      )}
-                      {displayPrice != null && !selected && (
-                        <span className="text-xs text-slate-400 self-end">฿{displayPrice.toFixed(1)}</span>
-                      )}
-                    </button>
-                  )
-                })}
+            {/* ═══════ WASTE MODE: Category Grid ═══════ */}
+            {entryMode === 'waste' && (<>
+              <div>
+                <label className="block text-sm font-semibold text-slate-500 mb-1.5">ประเภทขยะ</label>
+                <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="ประเภทขยะ">
+                  {CATEGORIES.map(cat => {
+                    const selected = selectedItem === cat.key
+                    // Show latest recorded price on unselected pills, falling back to default
+                    const displayPrice = latestPrices[cat.key]?.pricePerKg ?? cat.defaultPrice
+                    return (
+                      <button key={cat.key} type="button"
+                        onClick={() => handleCategorySelect(cat.key)}
+                        role="radio" aria-checked={selected} aria-label={cat.key}
+                        className={`
+                          relative flex flex-col items-start gap-1.5 p-3.5 rounded-2xl border-2
+                          transition-all duration-200 select-none touch-manipulation
+                          ${selected
+                            ? cat.activeBg + ' ' + cat.activeBorder + ' text-white shadow-md'
+                            : cat.inactiveBg + ' ' + cat.inactiveBorder + ' text-slate-700 hover:border-emerald-300 hover:shadow-sm'
+                          }`}
+                      >
+                        <span className="text-2xl leading-none">{cat.icon}</span>
+                        <span className="text-sm font-semibold leading-snug">{cat.key}</span>
+                        {selectedCat === cat && (
+                          <div className="absolute top-2 right-2 w-5 h-5 bg-white/30 rounded-full flex items-center justify-center">
+                            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2.5 6l2.5 2.5L9.5 3.5" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                          </div>
+                        )}
+                        {displayPrice != null && !selected && (
+                          <span className="text-xs text-slate-400 self-end">฿{displayPrice.toFixed(1)}</span>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+
+                {/* "อื่นๆ" Custom Input */}
+                {selectedItem === 'อื่นๆ' && (
+                  <div className="mt-2">
+                    <label htmlFor="custom-item" className="block text-sm font-semibold text-slate-500 mb-1.5">ระบุประเภทขยะเพิ่มเติม</label>
+                    <textarea
+                      id="custom-item"
+                      ref={customInputRef}
+                      value={customItem}
+                      onChange={e => setCustomItem(e.target.value)}
+                      placeholder="พิมพ์ชื่อขยะ เช่น ป๋องเบียร์, น้ำมันใช้แล้ว..."
+                      rows={2}
+                      className="w-full box-border border-2 border-slate-200 rounded-2xl px-4 py-3 text-base bg-slate-50 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 outline-none transition resize-none"
+                      autoFocus
+                    />
+                    {!customItem.trim() && (
+                      <p className="text-xs text-amber-500 mt-1">'\u26A1\uFE0F' ชี้ช่องนี้อยู่แล้ว - พิมพ์ชื่อขยะได้เลย</p>
+                    )}
+                  </div>
+                )}
               </div>
 
-              {/* "อื่นๆ" Custom Input — auto-focused & immediately visible */}
-              {selectedItem === 'อื่นๆ' && (
-                <div className="mt-2">
-                  <label htmlFor="custom-item" className="block text-sm font-semibold text-slate-500 mb-1.5">ระบุประเภทขยะเพิ่มเติม</label>
-                  <textarea
-                    id="custom-item"
-                    ref={customInputRef}
-                    value={customItem}
-                    onChange={e => setCustomItem(e.target.value)}
-                    placeholder="พิมพ์ชื่อขยะ เช่น ป๋องเบียร์, น้ำมันใช้แล้ว..."
-                    rows={2}
-                    className="w-full box-border border-2 border-slate-200 rounded-2xl px-4 py-3 text-base bg-slate-50 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 outline-none transition resize-none"
-                    autoFocus
-                  />
-                  {!customItem.trim() && (
-                    <p className="text-xs text-amber-500 mt-1">'\u26A1\uFE0F' ชี้ช่องนี้อยู่แล้ว - พิมพ์ชื่อขยะได้เลย</p>
+              {/* Weight & Price */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="input-weight" className="block text-sm font-semibold text-slate-500 mb-1.5">น้ำหนัก (กก.)</label>
+                  <input id="input-weight" type="number" inputMode="decimal" step="0.01" min="0"
+                    value={weight} onChange={e => { setWeight(e.target.value); setManualTotal(null) }}
+                    placeholder="0.00"
+                    className="w-full box-border text-center bg-slate-50 border-2 border-slate-200 rounded-2xl py-3.5 text-2xl font-semibold text-slate-900 placeholder-slate-300 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 outline-none transition" />
+                </div>
+                <div>
+                  <label htmlFor="input-price" className="block text-sm font-semibold text-slate-500 mb-1.5">ราคา/กก. (บาท)</label>
+                  <input id="input-price" type="number" inputMode="decimal" step="0.01" min="0"
+                    value={pricePerKg} onChange={e => { setPricePerKg(e.target.value); setManualTotal(null) }}
+                    placeholder="0.00"
+                    className="w-full box-border text-center bg-slate-50 border-2 border-slate-200 rounded-2xl py-3.5 text-2xl font-semibold text-slate-900 placeholder-slate-300 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 outline-none transition" />
+
+                  {/* Previous price info badge */}
+                  {prevPriceInfo != null && (
+                    <div className="mt-2 flex items-center gap-1.5 flex-wrap">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-50 border border-blue-200 rounded-lg text-xs font-medium text-blue-700">
+                        <svg width="12" height="12" viewBox="0 0 20 20" fill="none"><path d="M10 4v8l4-2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/><circle cx="10" cy="10" r="7" stroke="currentColor" strokeWidth="1.8"/></svg>
+                        ราคาครั้งก่อน: {prevPriceInfo.pricePerKg.toFixed(2)} บ./กก. ({formatDateThai(prevPriceInfo.date)})
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Live price-difference badge */}
+                  {diffBadgeClass === 'up' ? (
+                    <div className="mt-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 border border-emerald-200 text-emerald-700">
+                      <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 9V3m0 0L3 6m3-3l3 3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                      {diffArrow}{diffText}
+                    </div>
+                  ) : null}
+                  {diffBadgeClass === 'down' ? (
+                    <div className="mt-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-50 border border-amber-200 text-amber-700">
+                      <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 3v6m0 0l-3-3m3 3l3-3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                      {diffArrow}{diffText}
+                    </div>
+                  ) : null}
+
+                  {selectedCat && selectedCat.defaultPrice != null && pricePerKg === '' && (
+                    <button type="button" onClick={() => { setPricePerKg(String(selectedCat.defaultPrice)); setManualTotal(null) }}
+                      className="text-xs text-emerald-600 font-semibold mt-1 hover:underline">
+                      ใช้ราคาแนะนำ ฿{selectedCat.defaultPrice}/กก.
+                    </button>
                   )}
                 </div>
-              )}
-            </div>
-
-            {/* Weight & Price */}
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="input-weight" className="block text-sm font-semibold text-slate-500 mb-1.5">น้ำหนัก (กก.)</label>
-                <input id="input-weight" type="number" inputMode="decimal" step="0.01" min="0"
-                  value={weight} onChange={e => { setWeight(e.target.value); setManualTotal(null) }}
-                  placeholder="0.00"
-                  className="w-full box-border text-center bg-slate-50 border-2 border-slate-200 rounded-2xl py-3.5 text-2xl font-semibold text-slate-900 placeholder-slate-300 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 outline-none transition" />
               </div>
-              <div>
-                <label htmlFor="input-price" className="block text-sm font-semibold text-slate-500 mb-1.5">ราคา/กก. (บาท)</label>
-                <input id="input-price" type="number" inputMode="decimal" step="0.01" min="0"
-                  value={pricePerKg} onChange={e => { setPricePerKg(e.target.value); setManualTotal(null) }}
-                  placeholder="0.00"
-                  className="w-full box-border text-center bg-slate-50 border-2 border-slate-200 rounded-2xl py-3.5 text-2xl font-semibold text-slate-900 placeholder-slate-300 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 outline-none transition" />
 
-                {/* Previous price info badge */}
-                {prevPriceInfo != null && (
-                  <div className="mt-2 flex items-center gap-1.5 flex-wrap">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-50 border border-blue-200 rounded-lg text-xs font-medium text-blue-700">
-                      <svg width="12" height="12" viewBox="0 0 20 20" fill="none"><path d="M10 4v8l4-2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/><circle cx="10" cy="10" r="7" stroke="currentColor" strokeWidth="1.8"/></svg>
-                      ราคาครั้งก่อน: {prevPriceInfo.pricePerKg.toFixed(2)} บ./กก. ({formatDateThai(prevPriceInfo.date)})
-                    </span>
-                  </div>
-                )}
-
-                {/* Live price-difference badge (shows when user edits price) */}
-                {diffBadgeClass === 'up' ? (
-                  <div className="mt-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 border border-emerald-200 text-emerald-700">
-                    <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 9V3m0 0L3 6m3-3l3 3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                    {diffArrow}{diffText}
-                  </div>
-                ) : null}
-                {diffBadgeClass === 'down' ? (
-                  <div className="mt-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-50 border border-amber-200 text-amber-700">
-                    <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 3v6m0 0l-3-3m3 3l3-3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                    {diffArrow}{diffText}
-                  </div>
-                ) : null}
-
-                {selectedCat && selectedCat.defaultPrice != null && pricePerKg === '' && (
-                  <button type="button" onClick={() => { setPricePerKg(String(selectedCat.defaultPrice)); setManualTotal(null) }}
-                    className="text-xs text-emerald-600 font-semibold mt-1 hover:underline">
-                    ใช้ราคาแนะนำ ฿{selectedCat.defaultPrice}/กก.
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Live Total Display */}
-            <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4">
-              <div className="flex justify-between items-center gap-2">
-                <span className="text-sm font-semibold text-emerald-600">ยอดเงินที่ได้รับ</span>
-                {!manualTotal && computedTotal !== null ? (
-                  <button type="button" onClick={() => setManualTotal(computedTotal)}
-                    className="w-auto text-right cursor-pointer transition-transform active:scale-[0.98] flex-shrink-0">
-                    <span className="text-2xl font-bold text-emerald-700">{computedTotal.toFixed(2)}</span>
-                    <span className="ml-0.5 text-lg font-bold text-emerald-600">฿</span>
-                    <span className="block text-xs text-emerald-500 mt-0.5 text-right">กดเพื่อแก้ไขจำนวนเงิน</span>
-                  </button>
-                ) : manualTotal !== null ? (
-                  <input type="number" inputMode="decimal" step="0.01" min="0"
-                    value={manualTotal} onChange={e => setManualTotal(parseFloat(e.target.value) || 0)}
-                    className="w-auto text-right text-2xl font-bold text-emerald-700 bg-transparent outline-none border-none flex-1" />
-                ) : (
-                  <span className="text-2xl font-bold text-slate-300">0.00 ฿</span>
-                )}
-              </div>
-            </div>
-
-            {/* ═══════ PHOTO UPLOAD BOX ═══════ */}
-            <div>
-              <label className="block text-sm font-semibold text-slate-500 mb-1.5">&#128248;&#65039; ถ่ายรูป / แนบใบเสร็จ (ไม่บังคับ)</label>
-              {photoPreview ? (
-                /* Preview with remove button */
-                <div className="relative rounded-2xl border-2 border-dashed border-emerald-200 bg-emerald-50/50 overflow-hidden group">
-                  <img src={photoPreview} alt="ตัวอย่างรูป"
-                    className="w-full max-h-48 object-contain rounded-xl" />
-                  <button type="button" onClick={removePhoto}
-                    className="absolute top-2 right-2 flex items-center gap-1 px-3 py-1.5 bg-red-500 hover:bg-red-600 text-white text-sm font-semibold rounded-xl shadow-md transition-colors">
-                    <svg width="14" height="14" viewBox="0 0 20 20" fill="none"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/></svg>
-                    ลบรูป
-                  </button>
-                  <p className="text-xs text-slate-400 mt-1 px-2 truncate">{photoFileName}</p>
+              {/* Live Total Display */}
+              <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4">
+                <div className="flex justify-between items-center gap-2">
+                  <span className="text-sm font-semibold text-emerald-600">ยอดเงินที่ได้รับ</span>
+                  {!manualTotal && computedTotal !== null ? (
+                    <button type="button" onClick={() => setManualTotal(computedTotal)}
+                      className="w-auto text-right cursor-pointer transition-transform active:scale-[0.98] flex-shrink-0">
+                      <span className="text-2xl font-bold text-emerald-700">{computedTotal.toFixed(2)}</span>
+                      <span className="ml-0.5 text-lg font-bold text-emerald-600">฿</span>
+                      <span className="block text-xs text-emerald-500 mt-0.5 text-right">กดเพื่อแก้ไขจำนวนเงิน</span>
+                    </button>
+                  ) : manualTotal !== null ? (
+                    <input type="number" inputMode="decimal" step="0.01" min="0"
+                      value={manualTotal} onChange={e => setManualTotal(parseFloat(e.target.value) || 0)}
+                      className="w-auto text-right text-2xl font-bold text-emerald-700 bg-transparent outline-none border-none flex-1" />
+                  ) : (
+                    <span className="text-2xl font-bold text-slate-300">0.00 ฿</span>
+                  )}
                 </div>
-              ) : (
-                /* Upload trigger */
-                <label htmlFor="photo-upload" className="flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 hover:bg-emerald-50/50 hover:border-emerald-300 p-6 cursor-pointer transition-all">
-                  <svg className="w-10 h-10 text-slate-400 group-hover:text-emerald-500" viewBox="0 0 24 24" fill="none">
-                    <path d="M12 16V8m0 0L9 11m3-3l3 3M4 16a2 2 0 01-2-2v-4a2 2 0 012-2h16a2 2 0 012 2v4a2 2 0 01-2 2H4z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-                    <path d="M8 14l-2 4h12l-3-6-2-2a2 2 0 00-2 0l-2 2z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-                  </svg>
-                  <span className="text-sm font-semibold text-slate-500">แตะเพื่อถ่ายรูปหรือเลือกไฟล์</span>
-                  <span className="text-xs text-slate-400">JPEG, PNG • สูงสุด 10 MB</span>
-                  <input id="photo-upload" ref={fileInputRef} type="file" accept="image/*"
-                    className="hidden" onChange={handlePhotoChange} />
-                </label>
-              )}
-            </div>
+              </div>
+            </>)
+}
+
+            {/* ═══════ DEDUCTION MODE ═══════ */}
+            {entryMode === 'deduction' && (<>
+              <div>
+                <label className="block text-sm font-semibold text-slate-500 mb-1.5">เลือกจำนวนเงินหักฌาปนกิจ</label>
+                <div className="grid grid-cols-2 gap-3 mb-3">
+                  {[10, 20].map(val => (
+                    <button key={val} type="button"
+                      onClick={() => { setDedAmount(val); setCustomDedAmount('') }}
+                      className={`py-4 rounded-2xl border-2 font-extrabold text-xl transition-all active:scale-[0.97] ${
+                        dedAmount === val
+                          ? 'bg-red-500 border-red-500 text-white shadow-md shadow-red-500/25'
+                          : 'bg-white border-slate-200 text-slate-700 hover:border-red-300 hover:bg-red-50'}`}
+                    >
+                      {val} ฿
+                    </button>
+                  ))}
+                </div>
+                <div>
+                  <label htmlFor="custom-ded-amount" className="block text-sm font-semibold text-slate-500 mb-1.5">หรือกรอกจำนวนอื่น</label>
+                  <input id="custom-ded-amount" type="number" inputMode="decimal" step="1" min="1"
+                    value={customDedAmount}
+                    onChange={e => { setCustomDedAmount(e.target.value); setDedAmount(null) }}
+                    placeholder="จำนวนเงิน..."
+                    className="w-full box-border text-center bg-slate-50 border-2 border-slate-200 rounded-2xl py-3.5 text-2xl font-semibold text-slate-900 placeholder-slate-300 focus:border-red-500 focus:bg-white focus:ring-4 focus:ring-red-500/10 outline-none transition" />
+                  {dedAmount == null && customDedAmount === '' && (
+                    <p className="text-xs text-amber-500 mt-1">'\u26A1\uFE0F' หรือแตะปุ่มด้านบน</p>
+                  )}
+                </div>
+              </div>
+
+              {/* Deceased name (optional) */}
+              <div>
+                <label htmlFor="deceased-name" className="block text-sm font-semibold text-slate-500 mb-1.5">ชื่อบุคคล (ไม่บังคับ)</label>
+                <input id="deceased-name" type="text" value={deceasedName}
+                  onChange={e => setDeceasedName(e.target.value)}
+                  placeholder="เช่น คุณปู่, คุณยาย"
+                  className="w-full box-border bg-slate-50 border-2 border-slate-200 rounded-2xl px-4 py-3 text-lg text-slate-900 placeholder-slate-300 focus:border-red-500 focus:bg-white focus:ring-4 focus:ring-red-500/10 outline-none transition" />
+                <p className="text-xs text-slate-400 mt-1">ถ้ามี จะบันทึกเป็น "หักฌาปนกิจ (...)" ใน Notion</p>
+              </div>
+
+              {/* Current total preview */}
+              <div className="bg-red-50 border border-red-200 rounded-2xl p-4">
+                <div className="flex justify-between items-center gap-2">
+                  <span className="text-sm font-semibold text-red-600">จำนวนเงินที่จะหัก</span>
+                  <span className="text-2xl font-bold text-red-700">{((dedAmount ?? (customDedAmount ? parseFloat(customDedAmount) : 0)) || 0).toFixed(2)}<span className="ml-0.5 text-lg font-bold text-red-600"> ฿</span></span>
+                </div>
+              </div>
+
+              {/* Deduction receipt photo (optional) */}
+              <PhotoUploadSection
+                fileInputId="ded-photo-upload"
+                ref={dedFileInputRef}
+                preview={dedPhotoPreview}
+                fileName={dedPhotoFileName}
+                onSelect={handleDedPhotoChange}
+                onRemove={removeDedPhoto}
+                label="📸 ถ่ายรูปเอกสารหลักฐาน (ไม่บังคับ)"
+                modeColors="red"
+              />
+            </>)
+}
+
+            {/* ═══════ TOP-UP MODE ═══════ */}
+            {entryMode === 'topup' && (<>
+              <div>
+                <label htmlFor="top-up-amount" className="block text-sm font-semibold text-slate-500 mb-1.5">จำนวนเงินที่เติม</label>
+                <input id="top-up-amount" type="number" inputMode="decimal" step="1" min="1"
+                  value={topUpAmount}
+                  onChange={e => setTopUpAmount(e.target.value)}
+                  placeholder="จำนวนเงิน..."
+                  className="w-full box-border text-center bg-slate-50 border-2 border-slate-200 rounded-2xl py-3.5 text-2xl font-semibold text-slate-900 placeholder-slate-300 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10 outline-none transition" />
+                <p className="text-xs text-slate-400 mt-1">จะบันทึกรวมในยอดขายรวมเดือนนี้</p>
+              </div>
+
+              {/* Top-up total preview */}
+              <div className="bg-blue-50 border border-blue-200 rounded-2xl p-4">
+                <div className="flex justify-between items-center gap-2">
+                  <span className="text-sm font-semibold text-blue-600">ยอดเงินที่จะเติม</span>
+                  <span className="text-2xl font-bold text-blue-700">{(parseFloat(topUpAmount) || 0).toFixed(2)}<span className="ml-0.5 text-lg font-bold text-blue-600"> ฿</span></span>
+                </div>
+              </div>
+
+              {/* Transfer slip photo upload (optional) */}
+              <PhotoUploadSection
+                fileInputId="transfer-slip-upload"
+                ref={transferFileInputRef}
+                preview={transferSlipPreview}
+                fileName=""
+                onSelect={handleTransferSlipChange}
+                onRemove={removeTransferSlip}
+                label="📸 แนบสลิปโอนเงิน (ไม่บังคับ)"
+                modeColors="blue"
+              />
+            </>)
+}
 
             {/* Submit Button */}
-            <button type="submit" disabled={!hasValidInputs || isLoading}
+            <button type="submit" disabled={!hasValidInputs || isLoading || (entryMode === 'waste' ? !hasValidInputs : false) || (entryMode === 'deduction' ? (!dedAmount && !customDedAmount.trim()) : false) || (entryMode === 'topup' ? parseFloat(topUpAmount) <= 0 : false)}
               className={`
                 w-full rounded-2xl py-4 text-lg font-semibold shadow-md transition-all active:scale-[0.99]
-                ${!hasValidInputs || isLoading
+                ${isLoading || ((entryMode === 'deduction' && !dedAmount && !customDedAmount.trim()) || (entryMode === 'topup' && parseFloat(topUpAmount) <= 0))
                   ? 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none'
-                  : 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white hover:from-emerald-600 hover:to-teal-700 shadow-emerald-500/25'
+                  : entryMode === 'waste'
+                    ? 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white hover:from-emerald-600 hover:to-teal-700 shadow-emerald-500/25'
+                    : entryMode === 'deduction'
+                      ? 'bg-gradient-to-r from-red-500 to-rose-600 text-white hover:from-red-600 hover:to-rose-700 shadow-red-500/25'
+                      : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white hover:from-blue-600 hover:to-indigo-700 shadow-blue-500/25'
                 }`}
             >
               {isLoading ? (
@@ -694,7 +1003,11 @@ export default function Home() {
                   กำลังบันทึก...
                 </span>
               ) : (
-                <span className="flex items-center justify-center gap-2">💾&#8197;&#8197;บันทึกรายการขาย</span>
+                <>
+                  {entryMode === 'waste' && <span>💾&#8197;&#8197;บันทึกรายการขาย</span>}
+                  {entryMode === 'deduction' && <span>🕯️&#8197;&#8197;บันทึกหักฌาปนกิจ</span>}
+                  {entryMode === 'topup' && <span>💰&#8197;&#8197;บันทึกเติมเงิน</span>}
+                </>
               )}
             </button>
           </form>
@@ -732,16 +1045,54 @@ export default function Home() {
           ) : (
             <div className="space-y-3">
               {entries.map(entry => {
+                const entryType = entry._type || 'ขายขยะ'
+                const isDeduction = entryType === 'หักฌาปนกิจ'
+                const isTopUp = entryType === 'เติมเงิน'
+
+                // Type-specific badge styling
+                let badgeIcon = ''
+                let badgeBg = ''
+                let badgeTextClass = ''
+                if (isDeduction) {
+                  badgeIcon = '🕯️'
+                  badgeBg = 'bg-red-100'
+                  badgeTextClass = 'text-red-600'
+                } else if (isTopUp) {
+                  badgeIcon = '💰'
+                  badgeBg = 'bg-blue-100'
+                  badgeTextClass = 'text-blue-600'
+                } else {
+                  const catInfo = getCategoryDisplay(entry.item)
+                  badgeIcon = catInfo.icon
+                  badgeBg = catInfo.bg
+                  badgeTextClass = catInfo.text
+                }
+
+                // Amount formatting
+                const amount = entry.total ?? 0
+                const displayAmount = isDeduction ? `-${Math.abs(amount).toFixed(2)}` : `${amount.toFixed(2)}`
+                const signPrefix = isTopUp ? '+' : ''
+
+                // Category info for non-deduction/top-up items
                 const catInfo = getCategoryDisplay(entry.item)
                 const calcD = formatCalcDetail(entry.weight, entry.pricePerKg)
+
                 return (
                   <div key={entry.id} className="bg-white rounded-2xl p-4 shadow-sm shadow-slate-200/40 border border-slate-100 flex items-center gap-3 transition-all hover:shadow-md hover:border-slate-200">
-                    <div className={`w-12 h-12 rounded-xl ${catInfo.bg} ${catInfo.text} flex items-center justify-center text-2xl flex-shrink-0`}>
-                      {catInfo.icon}
+                    <div className={`${badgeBg} ${badgeTextClass} flex items-center justify-center text-2xl w-12 h-12 rounded-xl flex-shrink-0`}>
+                      {badgeIcon}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <p className="font-bold text-slate-800 text-base truncate">{entry.item}</p>
+                        {/* Type label pill */}
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${
+                          isDeduction ? 'bg-red-100 text-red-700'
+                            : isTopUp ? 'bg-blue-100 text-blue-700'
+                              : 'bg-emerald-100 text-emerald-700'
+                        }`}>
+                          {isDeduction ? 'หักฌาปนกิจ' : isTopUp ? 'เติมเงิน' : 'ขายขยะ'}
+                        </span>
                         {entry.receiptUrl && (
                           <button onClick={() => setLightboxUrl(entry.receiptUrl || '')}
                             className="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-50 text-blue-600 text-xs font-semibold rounded-lg hover:bg-blue-100 transition-colors flex-shrink-0">
@@ -755,8 +1106,10 @@ export default function Home() {
                       </p>
                     </div>
                     <div className="text-right flex-shrink-0">
-                      <p className="font-bold text-emerald-600 text-lg whitespace-nowrap">{(entry.total ?? 0).toFixed(2)}</p>
-                      <p className="text-xs text-slate-400">บาท</p>
+                      <p className={`font-bold text-lg whitespace-nowrap ${isDeduction ? 'text-red-600' : 'text-emerald-600'}`}>
+                        {displayAmount}
+                      </p>
+                      <p className={`text-xs ${isDeduction ? 'text-red-400' : 'text-slate-400'}`}>บาท</p>
                     </div>
                     <button disabled={deletingId === entry.id} onClick={() => { if (entry.id !== deletingId) setDeleteId(entry.id) }}
                       className={`flex-shrink-0 px-3 py-2 rounded-xl text-base font-semibold transition-all active:scale-[0.95] ${deletingId === entry.id
