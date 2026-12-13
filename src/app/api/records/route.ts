@@ -132,119 +132,81 @@ export async function GET(request: Request) {
 // ── POST ─────────────────────────────────────────────────────────────
 
 export async function POST(request: Request) {
-  try {
-    const contentType = request.headers.get('content-type') || ''
+  // Read body exactly ONCE based on content-type — no fallbacks, no nested reads
+  const contentType = request.headers.get('content-type') ?? ''
+  let item = ''
+  let date = ''
+  let weight = 0
+  let pricePerKg = 0
+  let total = 0
+  let receiptFile: File | null = null
 
-    // ── Branch on content-type so we read the body exactly once ──────
-    if (contentType.includes('multipart/form-data')) {
-      // ── Multipart: use formData() ONCE ────────────────────────────
-      const formData = await request.formData()
-      const date       = String(formData.get('date') ?? '')
-      const item       = String(formData.get('item') ?? '')
-      const weightNum  = parseFloat(String(formData.get('weight')))
-      const pricePerKgNum = parseFloat(String(formData.get('pricePerKg')))
-      const totalNum   = parseFloat(String(formData.get('total')))
-
-      if (!date || !item) {
-        return NextResponse.json({ error: 'กรุณากรอกวันที่และชื่อประเภทขยะ' }, { status: 400 })
-      }
-
-      const properties: Record<string, unknown> = {
-        Item:     { title: [{ text: { content: item } }] },
-        Date:     { date: { start: date } },
-        Weight:   !isNaN(weightNum) && weightNum > 0 ? { number: weightNum } : null,
-        PricePerKg: !isNaN(pricePerKgNum) && pricePerKgNum > 0 ? { number: pricePerKgNum } : null,
-        Total:    !isNaN(totalNum) && totalNum >= 0  ? { number: totalNum } : null,
-      }
-
-      // Handle optional receipt image uploaded via form field
-      const receiptField = formData.get('receipt_image')
-      let receiptFiles: Array<{ type: string; file_upload_id: string }> | undefined
-      if (receiptField && typeof receiptField === 'object' && 'arrayBuffer' in receiptField) {
-        const blob = receiptField as Blob
-        const buffer = new Uint8Array(await blob.arrayBuffer())
-        if (buffer.length > 0 && buffer.length < 5 * 1024 * 1024) {
-          const fileUploadId = await uploadFileToNotion(buffer)
-          receiptFiles = [{ type: 'file_upload', file_upload_id: fileUploadId }]
-        }
-      }
-      if (receiptFiles) {
-        properties.Receipt = { files: receiptFiles }
-      }
-
-      // Clean null values
-      Object.keys(properties).forEach(key => {
-        if (properties[key] === null) delete properties[key]
-      })
-
-      const response = await fetch(`https://api.notion.com/v1/pages`, {
-        method: 'POST',
-        headers: {
-          Authorization: NOTION_AUTH,
-          'Notion-Version': '2022-06-28',
-          'Content-Type': CONTENT_TYPE,
-        },
-        body: JSON.stringify({ parent: { database_id: DATABASE_ID }, properties }),
-      })
-
-      if (!response.ok) {
-        const errorText = await response.text()
-        console.error('Notion pages.create error:', errorText)
-        return NextResponse.json({ error: 'Notion API error: ' + errorText.slice(0, 200) }, { status: 500 })
-      }
-
-      const data = await response.json()
-      return NextResponse.json(data, { status: 201 })
-
-    } else {
-      // ── JSON: use request.json() ONCE ─────────────────────────────
-      const bodyData = await request.json() as Record<string, unknown>
-      const date       = String(bodyData.date ?? '')
-      const item       = String(bodyData.item ?? '')
-      const weightNum  = parseFloat(String(bodyData.weight))
-      const pricePerKgNum = parseFloat(String(bodyData.pricePerKg))
-      const totalNum   = parseFloat(String(bodyData.total))
-
-      if (!date || !item) {
-        return NextResponse.json({ error: 'กรุณากรอกวันที่และชื่อประเภทขยะ' }, { status: 400 })
-      }
-
-      const properties: Record<string, unknown> = {
-        Item:       { title: [{ text: { content: item } }] },
-        Date:       { date: { start: date } },
-        Weight:     !isNaN(weightNum) && weightNum > 0 ? { number: weightNum } : null,
-        PricePerKg: !isNaN(pricePerKgNum) && pricePerKgNum > 0 ? { number: pricePerKgNum } : null,
-        Total:      !isNaN(totalNum) && totalNum >= 0  ? { number: totalNum } : null,
-      }
-
-      Object.keys(properties).forEach(key => {
-        if (properties[key] === null) delete properties[key]
-      })
-
-      const response = await fetch(`https://api.notion.com/v1/pages`, {
-        method: 'POST',
-        headers: {
-          Authorization: NOTION_AUTH,
-          'Notion-Version': '2022-06-28',
-          'Content-Type': CONTENT_TYPE,
-        },
-        body: JSON.stringify({ parent: { database_id: DATABASE_ID }, properties }),
-      })
-
-      if (!response.ok) {
-        const errorText = await response.text()
-        console.error('Notion pages.create error:', errorText)
-        return NextResponse.json({ error: 'Notion API error: ' + errorText.slice(0, 200) }, { status: 500 })
-      }
-
-      const data = await response.json()
-      return NextResponse.json(data, { status: 201 })
+  if (contentType.includes('multipart/form-data')) {
+    const formData = await request.formData()
+    item = String(formData.get('item') ?? '')
+    date = String(formData.get('date') ?? '')
+    weight = Number(formData.get('weight') ?? 0)
+    pricePerKg = Number(formData.get('pricePerKg') ?? 0)
+    total = Number(formData.get('total') ?? 0)
+    const file = formData.get('receipt')
+    if (file instanceof File && file.size > 0) {
+      receiptFile = file
     }
-  } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Failed to create record'
-    console.error('POST /api/records error:', message)
-    return NextResponse.json({ error: message }, { status: 500 })
+  } else {
+    const data = await request.json()
+    item = String(data.item ?? '')
+    date = String(data.date ?? '')
+    weight = Number(data.weight ?? 0)
+    pricePerKg = Number(data.pricePerKg ?? 0)
+    total = Number(data.total ?? 0)
   }
+
+  // Validate required fields
+  if (!date || !item) {
+    return NextResponse.json({ error: 'กรุณากรอกวันที่และชื่อประเภทขยะ' }, { status: 400 })
+  }
+
+  const properties: Record<string, unknown> = {
+    Item:       { title: [{ text: { content: item } }] },
+    Date:       { date: { start: date } },
+    Weight:     !isNaN(weight) && weight > 0 ? { number: weight } : null,
+    PricePerKg: !isNaN(pricePerKg) && pricePerKg > 0 ? { number: pricePerKg } : null,
+    Total:      !isNaN(total) && total >= 0 ? { number: total } : null,
+  }
+
+  // Upload receipt image to Notion if present
+  if (receiptFile) {
+    const buffer = new Uint8Array(await receiptFile.arrayBuffer())
+    if (buffer.length > 0 && buffer.length < 5 * 1024 * 1024) {
+      const fileUploadId = await uploadFileToNotion(buffer)
+      properties.Receipt = { files: [{ type: 'file_upload', file_upload_id: fileUploadId }] }
+    }
+  }
+
+  // Clean null-valued properties
+  Object.keys(properties).forEach(key => {
+    if (properties[key] === null) delete properties[key]
+  })
+
+  // Create page in Notion
+  const response = await fetch(`https://api.notion.com/v1/pages`, {
+    method: 'POST',
+    headers: {
+      Authorization: NOTION_AUTH,
+      'Notion-Version': '2022-06-28',
+      'Content-Type': CONTENT_TYPE,
+    },
+    body: JSON.stringify({ parent: { database_id: DATABASE_ID }, properties }),
+  })
+
+  if (!response.ok) {
+    const errorText = await response.text()
+    console.error('Notion pages.create error:', errorText)
+    return NextResponse.json({ error: 'Notion API error: ' + errorText.slice(0, 200) }, { status: 500 })
+  }
+
+  const data = await response.json()
+  return NextResponse.json(data, { status: 201 })
 }
 
 // ── DELETE ───────────────────────────────────────────────────────────

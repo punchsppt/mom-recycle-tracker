@@ -673,7 +673,7 @@ export default function Home() {
                   </svg>
                   <span className="text-sm font-semibold text-slate-500">แตะเพื่อถ่ายรูปหรือเลือกไฟล์</span>
                   <span className="text-xs text-slate-400">JPEG, PNG • สูงสุด 10 MB</span>
-                  <input id="photo-upload" ref={fileInputRef} type="file" accept="image/*" capture="environment"
+                  <input id="photo-upload" ref={fileInputRef} type="file" accept="image/*"
                     className="hidden" onChange={handlePhotoChange} />
                 </label>
               )}
