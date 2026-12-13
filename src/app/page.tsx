@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -222,11 +222,26 @@ export default function Home() {
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null)
 
+  // Scroll reference for history list section
+  const historySectionRef = useRef<HTMLDivElement>(null)
+
+  // Track whether to auto-scroll after a successful save
+  const [shouldScrollAfterSave, setShouldScrollAfterSave] = useState(false)
+
   // Delete dedup state — prevents double-tap on delete buttons
   const [deletingId, setDeletingId] = useState<string | null>(null)
 
   // Copy-to-clipboard toast
   const [copyToast, setCopyToast]   = useState<'idle' | 'copied'>('idle')
+
+  // Auto-scroll to history section after entries refresh
+  useEffect(() => {
+    if (!shouldScrollAfterSave || !historySectionRef.current) return
+    setShouldScrollAfterSave(false)
+    setTimeout(() => {
+      historySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }, 100)
+  }, [shouldScrollAfterSave])
 
   // Latest price history from Notion — { categoryKey: { pricePerKg, date } }
   const [latestPrices, setLatestPrices] = useState<LatestPriceMap>({})
@@ -333,6 +348,24 @@ export default function Home() {
   }, [year, month])
 
   useEffect(() => { fetchRecords() }, [fetchRecords])
+
+  // Pre-compute chronological order + running balances for history cards
+  const entryBalances: Record<string, number> = useMemo(() => {
+    const sorted = [...entries].sort((a, b) => {
+      const da = new Date(a.date || 0).getTime()
+      const db = new Date(b.date || 0).getTime()
+      return da - db
+    })
+    const result: Record<string, number> = {}
+    let running = 0
+    for (const e of sorted) {
+      const amt = e.total ?? 0
+      const t = e._type || 'ขายขยะ'
+      running += (t === 'หักฌาปนกิจ') ? -Math.abs(amt) : amt
+      result[e.id] = running
+    }
+    return result
+  }, [entries])
 
   // Handle category selection — auto-fill price from Notion history or fallback
   const handleCategorySelect = (key: string) => {
@@ -447,6 +480,8 @@ export default function Home() {
           setFormDate(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`)
           resetForm()
           await fetchRecords()
+          // Trigger scroll to history now that entries are refreshed
+          setShouldScrollAfterSave(true)
         }, 2200)
       } else {
         const err = await res.json().catch(() => ({}))
@@ -1036,7 +1071,7 @@ export default function Home() {
         </div>
 
         {/* ═══════ HISTORY LIST ═══════ */}
-        <div>
+        <div ref={historySectionRef}>
           <div className="flex items-center gap-2.5 mb-3">
             <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-slate-600 to-slate-700 flex items-center justify-center text-base">📋</div>
             <h2 className="text-lg font-bold text-slate-800">ประวัติการขาย</h2>
@@ -1067,6 +1102,8 @@ export default function Home() {
           ) : (
             <div className="space-y-3">
               {entries.map(entry => {
+                const runBal = entryBalances[entry.id] ?? 0
+
                 const entryType = entry._type || 'ขายขยะ'
                 const isDeduction = entryType === 'หักฌาปนกิจ'
                 const isTopUp = entryType === 'เติมเงิน'
@@ -1149,6 +1186,7 @@ export default function Home() {
                         {displayAmount}
                       </p>
                       <p className={`text-xs ${isDeduction ? 'text-red-400' : 'text-slate-400'}`}>บาท</p>
+                      <p className="text-xs font-medium text-slate-500 mt-0.5">คงเหลือ {runBal.toFixed(2)} บ.</p>
                     </div>
                     <button disabled={deletingId === entry.id} onClick={() => { if (entry.id !== deletingId) setDeleteId(entry.id) }}
                       className={`flex-shrink-0 px-3 py-2 rounded-xl text-base font-semibold transition-all active:scale-[0.95] ${deletingId === entry.id
