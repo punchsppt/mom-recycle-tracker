@@ -46,10 +46,10 @@ async function notionFetch(path: string, body?: unknown, extraHeaders?: Record<s
 }
 
 // Two-step Notion file upload:
-// Step 1: Create an upload session → returns { id, upload_url }
-// Step 2: PUT the actual file bytes to upload_url
+// Step 1: POST /v1/file_uploads to create a session → returns { id, upload_url }
+// Step 2: Send the file bytes to the explicit send endpoint
 async function uploadFileToNotion(file: File): Promise<string> {
-  // Step 1: Create upload session with metadata
+  // ── Step 1: Create upload session ────────────────────────────────
   const createRes = await fetch('https://api.notion.com/v1/file_uploads', {
     method: 'POST',
     headers: {
@@ -68,32 +68,42 @@ async function uploadFileToNotion(file: File): Promise<string> {
     console.error('Notion file upload create session error:', text)
     throw new Error('Failed to create Notion upload session')
   }
-  const createJson = await createRes.json()
-  const uploadId = createJson.id as string
-  const uploadUrl = createJson.upload_url as string
+  const fileUpload = await createRes.json()
+  const fileUploadId = fileUpload.id as string
 
-  if (!uploadId || !uploadUrl) {
-    throw new Error('Missing id or upload_url from Notion upload session')
+  if (!fileUploadId) {
+    throw new Error('Missing id in Notion file upload response')
   }
 
-  // Step 2: Upload file bytes via FormData to upload_url (PUT)
+  // Construct the explicit send URL — upload_url may be undefined
+  // or a relative path when using Notion-Version: 2022-06-28
+  const rawUrl = (fileUpload.upload_url ?? '') as string
+  const sendUrl = rawUrl.startsWith('http')
+    ? rawUrl
+    : `https://api.notion.com/v1/file_uploads/${fileUploadId}/send`
+
+  console.log('Notion file upload sendUrl:', sendUrl)
+
+  // ── Step 2: Upload file bytes ────────────────────────────────────
   const formData = new FormData()
   formData.append('file', file, file.name)
 
-  const uploadRes = await fetch(uploadUrl, {
-    method: 'PUT',
+  const uploadRes = await fetch(sendUrl, {
+    method: 'POST',
     headers: {
       Authorization: NOTION_AUTH,
       'Notion-Version': '2022-06-28',
     },
     body: formData,
   })
+
   if (!uploadRes.ok) {
     const text = await uploadRes.text()
-    console.error('Notion file upload body error:', text)
-    throw new Error('Failed to upload file content to Notion')
+    console.error(`Notion file upload body error (status ${uploadRes.status}):`, text)
+    throw new Error(`Failed to upload file content to Notion: ${text.slice(0, 500)}`)
   }
-  return uploadId
+
+  return fileUploadId
 }
 
 // Known standard category keys matching our UI
