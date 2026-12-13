@@ -255,6 +255,9 @@ export default function Home() {
   // Summary scope toggle — monthly vs all-time
   const [summaryScope, setSummaryScope] = useState<'month' | 'all'>('month')
 
+  // History filter — independent of summary card scope
+  const [historyFilter, setHistoryFilter] = useState<'all' | 'month'>('all')
+
   // All-time aggregate stats
   const [allTimeWaste, setAllTimeWaste] = useState({ total: 0, count: 0 })
   const [allTimeTopUp, setAllTimeTopUp] = useState({ total: 0, count: 0 })
@@ -417,7 +420,10 @@ export default function Home() {
     })
   }, [entries, year, month])
 
-  // Determine which set to show based on summaryScope
+  // Determine which set to show for history list based on historyFilter
+  const historyDisplayRecords = historyFilter === 'month' ? monthlyRecords : entries
+
+  // Determine which set to show for summary card based on summaryScope
   const displayRecords = summaryScope === 'all' ? entries : monthlyRecords
 
   // Handle category selection — auto-fill price from Notion history or fallback
@@ -794,23 +800,25 @@ export default function Home() {
                       <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-emerald-300 inline-block"></span> ขายขยะ ({displayRecords.filter(e => e._type === 'ขายขยะ').length} ครั้ง)</span>
                       <span className="font-bold">+{mWasteIncome.toFixed(2)}</span>
                     </div>
-                    {mTopUpIncome > 0 && (
-                      <div className="flex items-center justify-between text-white/90">
-                        <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-blue-300 inline-block"></span> เติมเงิน</span>
-                        <span className="font-bold">+{mTopUpIncome.toFixed(2)}</span>
-                      </div>
-                    )}
-                    {mDeductionExpense > 0 && (
-                      <div className="flex items-center justify-between text-white/90 border-t border-white/20 pt-1">
-                        <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-red-300 inline-block"></span> หักฌาปนกิจ</span>
-                        <span className="font-bold">-{mDeductionExpense.toFixed(2)}</span>
-                      </div>
-                    )}
+                    <div className="flex items-center justify-between text-white/90">
+                      <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-blue-300 inline-block"></span> เติมเงิน ({displayRecords.filter(e => e._type === 'เติมเงิน').length} ครั้ง)</span>
+                      <span className="font-bold">+{mTopUpIncome.toFixed(2)}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-white/90 border-t border-white/20 pt-1">
+                      <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-red-300 inline-block"></span> หักฌาปนกิจ ({displayRecords.filter(e => e._type === 'หักฌาปนกิจ').length} ครั้ง)</span>
+                      <span className="font-bold">-{mDeductionExpense.toFixed(2)}</span>
+                    </div>
                   </div>
-                  <div className="mt-2">
-                    <span className="inline-flex items-center gap-1 px-3 py-1 bg-white/15 backdrop-blur-sm rounded-full text-xs font-semibold text-white/90">
+                  <div className="mt-2 flex items-center justify-between">
+                    <span onClick={() => { setHistoryFilter('month'); historySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}
+                      className="inline-flex items-center gap-1 px-3 py-1 bg-white/15 backdrop-blur-sm rounded-full text-xs font-semibold text-white/90 cursor-pointer hover:bg-white/25 transition-colors select-none"
+                      title="ดูรายการเดือนนี้">
                       รวม {mTotalTrips} รายการ
                     </span>
+                    <button onClick={() => { setHistoryFilter('month'); historySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}
+                      className="text-xs font-medium text-white/60 hover:text-white/90 transition-colors">
+                      ดูรายการ →
+                    </button>
                   </div>
                 </>
               ) : (
@@ -831,10 +839,16 @@ export default function Home() {
                       <span className="font-bold">-{aDeductionExpense.toFixed(2)}</span>
                     </div>
                   </div>
-                  <div className="mt-2">
-                    <span className="inline-flex items-center gap-1 px-3 py-1 bg-white/15 backdrop-blur-sm rounded-full text-xs font-semibold text-white/90">
+                  <div className="mt-2 flex items-center justify-between">
+                    <span onClick={() => { setHistoryFilter('all'); historySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}
+                      className="inline-flex items-center gap-1 px-3 py-1 bg-white/15 backdrop-blur-sm rounded-full text-xs font-semibold text-white/90 cursor-pointer hover:bg-white/25 transition-colors select-none"
+                      title="ดูรายการทั้งหมด">
                       รวม {aTotalRecords} รายการ
                     </span>
+                    <button onClick={() => { setHistoryFilter('all'); historySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}
+                      className="text-xs font-medium text-white/60 hover:text-white/90 transition-colors">
+                      ดูรายการ →
+                    </button>
                   </div>
                 </>
               )}
@@ -1185,9 +1199,24 @@ export default function Home() {
 
         {/* ═══════ HISTORY LIST ═══════ */}
         <div ref={historySectionRef}>
-          <div className="flex items-center gap-2.5 mb-3">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-slate-600 to-slate-700 flex items-center justify-center text-base">📋</div>
-            <h2 className="text-lg font-bold text-slate-800">ประวัติรายการ</h2>
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-slate-600 to-slate-700 flex items-center justify-center text-base">📋</div>
+              <h2 className="text-lg font-bold text-slate-800">ประวัติรายการ</h2>
+            </div>
+            {/* History filter tabs */}
+            <div className="flex items-center gap-1 p-0.5 bg-slate-100 rounded-lg">
+              <button onClick={() => setHistoryFilter('all')}
+                className={`py-1 px-2.5 rounded-md text-xs font-semibold transition-all ${
+                  historyFilter === 'all' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}>
+                ทั้งหมด
+              </button>
+              <button onClick={() => setHistoryFilter('month')}
+                className={`py-1 px-2.5 rounded-md text-xs font-semibold transition-all ${
+                  historyFilter === 'month' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}>
+                ตามเดือน ({MONTHS_SHORT[month - 1]})
+              </button>
+            </div>
           </div>
 
           {loading ? (
@@ -1204,7 +1233,7 @@ export default function Home() {
                 </div>
               ))}
             </div>
-          ) : displayRecords.length === 0 ? (
+          ) : historyDisplayRecords.length === 0 ? (
             <div className="bg-white rounded-2xl p-10 shadow-sm border border-slate-100 text-center">
               <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-gradient-to-br from-slate-100 to-slate-50 mb-4">
                 <span className="text-4xl">📦</span>
@@ -1214,7 +1243,7 @@ export default function Home() {
             </div>
           ) : (
             <div className="space-y-3">
-              {displayRecords.slice(0, showAllHistory ? undefined : 5).map(entry => {
+              {historyDisplayRecords.slice(0, showAllHistory ? undefined : 5).map(entry => {
                 const runBal = entryBalances[entry.id] ?? 0
 
                 const entryType = entry._type || 'ขายขยะ'
@@ -1316,11 +1345,11 @@ export default function Home() {
                 )
               })}
               {/* ═══════ COLLAPSE / EXPAND TOGGLE ═══════ */}
-              {displayRecords.length > 5 && (
+              {historyDisplayRecords.length > 5 && (
                 <button type="button"
                   onClick={() => setShowAllHistory(prev => !prev)}
                   className="w-full py-3.5 rounded-2xl border-2 border-slate-200 bg-white text-slate-600 font-bold text-base transition-all active:scale-[0.98] hover:border-emerald-300 hover:bg-emerald-50 flex items-center justify-center gap-1">
-                  {showAllHistory ? 'ย่อรายการ ⌃' : `ดูรายการทั้งหมด (อีก ${displayRecords.length - 5} รายการ) ⌄`}
+                  {showAllHistory ? 'ย่อรายการ ⌃' : `ดูรายการทั้งหมด (อีก ${historyDisplayRecords.length - 5} รายการ) ⌄`}
                 </button>
               )}
             </div>
