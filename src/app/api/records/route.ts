@@ -182,17 +182,16 @@ export async function GET(request: Request) {
       const props = r.properties || {}
       const fileArr = props.Receipt?.files as Array<{
         type?: string
+        file?: { url?: string }
         external?: { url?: string }
-        file_upload_id?: string
       }> | undefined
       let receiptUrl: string | null = null
       if (Array.isArray(fileArr)) {
         for (const f of fileArr) {
-          if (f.type === 'external' && f.external?.url) receiptUrl = f.external.url
-          else if (f.type === 'file_upload' && f.file_upload_id) {
-            // Construct the Notion file-download URL from the upload ID
-            receiptUrl = `https://storage.notion.so/s/cdn.download?id=${f.file_upload_id}&name=${encodeURIComponent(f.file_upload_id)}`
-          }
+          // Notion returns uploaded files as { type: "file", file: { url } }
+          if (f.type === 'file' && f.file?.url) receiptUrl = f.file.url
+          // External links
+          else if (f.type === 'external' && f.external?.url) receiptUrl = f.external.url
         }
       }
       return {

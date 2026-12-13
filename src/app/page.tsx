@@ -67,12 +67,17 @@ function notioPageToEntry(page: Record<string, unknown>): Entry {
     const p = props?.[n] as { type?: string; number?: number | null } | undefined
     return p?.type === 'number' ? p.number ?? null : null
   }
-  // Extract receipt file URL from the "files" property format
-  const filesProp = props?.['Receipt'] as { type?: string; files?: Array<{ type?: string; external?: { url?: string }; file_upload_id?: string }> } | undefined
+  // Prefer _receiptUrl from backend enrichment, fall back to extracting from Notion files
   let receiptUrl: string | null = null
-  if (filesProp?.type === 'files' && filesProp.files && filesProp.files.length > 0) {
-    const f = filesProp.files[0]
-    if (f.type === 'external' && f.external?.url) receiptUrl = f.external.url
+  if ((page as any)._receiptUrl) {
+    receiptUrl = (page as any)._receiptUrl as string | null
+  } else {
+    const filesProp = props?.['Receipt'] as { type?: string; files?: Array<{ type?: string; external?: { url?: string }; file?: { url?: string } }> } | undefined
+    if (filesProp?.type === 'files' && filesProp.files && filesProp.files.length > 0) {
+      const f = filesProp.files[0]
+      if (f.type === 'external' && f.external?.url) receiptUrl = f.external.url
+      else if (f.type === 'file' && f.file?.url) receiptUrl = f.file.url
+    }
   }
   // Extract record type from backend enrichment or Notion properties directly
   const entryType = (page as any)._type || extractRecordType(props)
@@ -1091,9 +1096,26 @@ export default function Home() {
 
                 return (
                   <div key={entry.id} className="bg-white rounded-2xl p-4 shadow-sm shadow-slate-200/40 border border-slate-100 flex items-center gap-3 transition-all hover:shadow-md hover:border-slate-200">
-                    <div className={`${badgeBg} ${badgeTextClass} flex items-center justify-center text-2xl w-12 h-12 rounded-xl flex-shrink-0`}>
-                      {badgeIcon}
-                    </div>
+                    {entry.receiptUrl ? (
+                      /* ── Has receipt image — show thumbnail instead of icon ── */
+                      <button type="button" onClick={() => setLightboxUrl(entry.receiptUrl || '')}
+                        className={`relative w-12 h-12 rounded-xl overflow-hidden flex-shrink-0 cursor-pointer group ${isDeduction ? 'ring-1 ring-red-200' : isTopUp ? 'ring-1 ring-blue-200' : ''}`}>
+                        <img src={entry.receiptUrl} alt="ใบเสร็จ"
+                          className="w-full h-full object-cover rounded-xl" />
+                        {/* Zoom badge */}
+                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors rounded-xl flex items-center justify-center">
+                          <svg className="opacity-0 group-hover:opacity-80 transition-opacity text-white" width="16" height="16" viewBox="0 0 20 20" fill="none">
+                            <circle cx="9" cy="9" r="7" stroke="currentColor" strokeWidth="1.8"/>
+                            <path d="M13.5 13.5L17 17" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
+                          </svg>
+                        </div>
+                      </button>
+                    ) : (
+                      /* ── No receipt — show existing category/type icon ── */
+                      <div className={`${badgeBg} ${badgeTextClass} flex items-center justify-center text-2xl w-12 h-12 rounded-xl flex-shrink-0`}>
+                        {badgeIcon}
+                      </div>
+                    )}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <p className="font-bold text-slate-800 text-base truncate">{entry.item}</p>
@@ -1166,14 +1188,14 @@ export default function Home() {
       {/* ═══════ RECEIPT LIGHTBOX MODAL ═══════ */}
       {lightboxUrl && (
         <div className="modal-backdrop bg-black/80" onClick={() => setLightboxUrl(null)}>
-          <div className="relative" onClick={e => e.stopPropagation()}>
-            <button onClick={() => setLightboxUrl(null)}
-              className="absolute -top-3 -right-3 z-10 w-10 h-10 bg-white/20 backdrop-blur-md rounded-full flex items-center justify-center text-white hover:bg-white/30 transition-colors shadow-lg">
-              <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/></svg>
+          <div className="relative flex flex-col items-center" onClick={e => e.stopPropagation()}>
+            <button type="button" onClick={() => setLightboxUrl(null)}
+              className="absolute top-4 right-4 z-10 flex items-center gap-1.5 px-4 py-2.5 bg-white/20 backdrop-blur-md rounded-full text-white hover:bg-white/30 transition-colors shadow-lg font-semibold">
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/></svg>
+              ปิด
             </button>
             <img src={lightboxUrl} alt="ใบเสร็จ"
-              className="max-w-[90vw] max-h-[85vh] object-contain rounded-2xl shadow-2xl" />
-            <p className="text-white/60 text-sm text-center mt-3">แตะพื้นหลังเพื่อบันทึก</p>
+              className="max-w-[92vw] max-h-[80vh] object-contain rounded-2xl shadow-2xl" />
           </div>
         </div>
       )}
