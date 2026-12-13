@@ -548,7 +548,12 @@ export default function Home() {
         console.error('Delete failed:', err)
       }
       fetchRecords()
-    } catch(e) { console.error(e) } finally { setDeletingId(null) }
+    } catch(e) { console.error(e) }
+    finally {
+      setDeletingId(null)
+      // Close the confirmation modal regardless of success or failure
+      setDeleteId(null)
+    }
   }
 
   // Copy-to-clipboard with brief toast
@@ -1166,7 +1171,7 @@ export default function Home() {
 
       {/* ═══════ DELETE MODAL ═══════ */}
       {deleteId && (
-        <div className="modal-backdrop bg-black/30" onClick={() => setDeleteId(null)}>
+        <div className="modal-backdrop bg-black/30" onClick={() => deletingId !== deleteId && setDeleteId(null)}>
           <div className="modal-card" onClick={e => e.stopPropagation()}>
             <div className="w-14 h-14 rounded-full bg-rose-50 flex items-center justify-center mx-auto mb-4">
               <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
@@ -1176,10 +1181,22 @@ export default function Home() {
             <p className="text-xl font-bold text-slate-800 mb-1">ต้องการลบรายการนี้?</p>
             <p className="text-sm text-slate-500 mb-6">การลบไม่สามารถคืนค่าได้อีกเลย</p>
             <div className="flex gap-3">
-              <button onClick={() => setDeleteId(null)}
-                className="flex-1 py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-base font-semibold text-slate-700 transition-colors active:scale-[0.98]">ยกเลิก</button>
-              <button onClick={() => handleDelete(deleteId)}
-                className="flex-1 py-3.5 rounded-xl bg-gradient-to-r from-rose-500 to-red-600 text-white text-base font-semibold shadow-md shadow-rose-500/25 transition-all active:scale-[0.98]">ใช่, ลบเลย</button>
+              <button type="button" disabled={deletingId === deleteId} onClick={() => setDeleteId(null)}
+                className={`flex-1 py-3.5 rounded-xl text-base font-semibold transition-all active:scale-[0.98] ${
+                  deletingId === deleteId
+                    ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}
+              >ยกเลิก</button>
+              <button type="button" disabled={deletingId === deleteId} onClick={() => handleDelete(deleteId)}
+                className={`flex-1 py-3.5 rounded-xl text-base font-semibold shadow-md shadow-rose-500/25 transition-all active:scale-[0.98] ${
+                  deletingId === deleteId
+                    ? 'bg-slate-300 text-white cursor-not-allowed'
+                    : 'bg-gradient-to-r from-rose-500 to-red-600 text-white'}`}
+              >
+                {deletingId === deleteId
+                  ? <span className="flex items-center justify-center gap-2"><svg className="animate-spin h-4 w-4" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg> กำลังลบ...</span>
+                  : 'ใช่, ลบเลย'}
+              </button>
             </div>
           </div>
         </div>
