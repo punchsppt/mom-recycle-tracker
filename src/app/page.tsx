@@ -813,9 +813,8 @@ export default function Home() {
             <div>
               <label htmlFor="input-date" className="block text-sm font-semibold text-slate-500 mb-1.5">วันที่ขาย</label>
               <div className="relative w-full max-w-full min-w-0 overflow-hidden">
-                <p className="absolute top-0 left-4 text-lg font-medium text-slate-400 pointer-events-none select-none">{formDate ? formatDateThai(formDate) : 'เลือกวันที่'}</p>
                 <input id="input-date" type="date" value={formDate} onChange={e => setFormDate(e.target.value)}
-                  className="w-full block appearance-none border-2 border-slate-200 bg-white rounded-2xl px-4 py-7 text-lg font-medium text-slate-900 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 outline-none transition" />
+                  className="w-full block appearance-none border-2 border-slate-200 bg-white rounded-2xl px-4 py-3 text-lg font-medium text-slate-900 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 outline-none transition" />
               </div>
             </div>
 
@@ -1189,7 +1188,7 @@ export default function Home() {
                         )}
                       </div>
                       <p className="text-sm text-slate-400 mt-0.5 leading-relaxed">
-                        {formatDateThai(entry.date) + (calcD ? ' • ' + calcD : '')}
+                        {(entry.date || '-').replace(/(\d{4})-(\d{2})-(\d{2})/, '$3/$2/$1') + (calcD ? ' • ' + calcD : '')}
                       </p>
                     </div>
                     <div className="text-right flex-shrink-0">
