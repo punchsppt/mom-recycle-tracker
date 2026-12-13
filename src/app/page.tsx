@@ -351,14 +351,24 @@ export default function Home() {
   useEffect(() => { fetchRecords() }, [fetchRecords])
 
   // Pre-compute running balances for history cards (bottom-to-top accumulation).
-  // Rendered list: entries[0] = newest (top), entries[N-1] = oldest (bottom).
-  // We accumulate from oldest → newest so old-card balances never shift when new records arrive.
+  // Pre-compute running balances for history cards.
+  // Sort newest→oldest (top→bottom) first, then accumulate from oldest (bottom) → newest (top).
+  // This ensures older cards at the bottom keep their exact balance forever
+  // when new records are added above them.
   const entryBalances: Record<string, number> = useMemo(() => {
+    // Sort strictly newest-first: date descending, then latest-created-on-date first.
+    const sorted = [...entries].sort((a, b) => {
+      // Primary: date descending (newest first)
+      const cmp = (b.date || '').localeCompare(a.date || '')
+      if (cmp !== 0) return cmp
+      // Secondary: entry ID descending (newer items within same date go first)
+      return (b.id || '').localeCompare(a.id || '')
+    })
     const result: Record<string, number> = {}
     let running = 0
-    // Iterate backwards: bottom of screen (oldest) → top of screen (newest)
-    for (let i = entries.length - 1; i >= 0; i--) {
-      const r = entries[i]
+    // Accumulate bottom-to-top: oldest → newest
+    for (let i = sorted.length - 1; i >= 0; i--) {
+      const r = sorted[i]
       const signedAmount = r._type === 'หักฌาปนกิจ' ? -Math.abs(r.total ?? 0) : Math.abs(r.total ?? 0)
       running += signedAmount
       result[r.id] = running
@@ -1182,8 +1192,8 @@ export default function Home() {
                     <div className="text-right flex-shrink-0">
                       <p className={`font-bold text-lg whitespace-nowrap ${isDeduction ? 'text-red-600' : 'text-emerald-600'}`}>
                         {displayAmount}
+                        <span className={`ml-0.5 ${isDeduction ? 'text-red-400' : 'text-slate-400'}`}>บ.</span>
                       </p>
-                      <p className={`text-xs ${isDeduction ? 'text-red-400' : 'text-slate-400'}`}>บาท</p>
                       <p className="text-xs font-medium text-slate-500 mt-0.5">คงเหลือ {runBal.toFixed(2)} บ.</p>
                     </div>
                     <button disabled={deletingId === entry.id} onClick={() => { if (entry.id !== deletingId) setDeleteId(entry.id) }}
