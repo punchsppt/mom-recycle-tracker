@@ -137,7 +137,10 @@ export async function GET(request: Request) {
     // For latestPrices we fetch ALL records sorted newest-first
     if (latestPrices) {
       body = {
-        sorts: [{ property: 'Date', direction: 'descending' }],
+        sorts: [
+          { property: 'Date', direction: 'descending' },
+          { timestamp: 'created_time', direction: 'descending' },
+        ],
         page_size: 100,
       }
     } else if (year && month) {
@@ -153,7 +156,10 @@ export async function GET(request: Request) {
             { property: 'Date', date: { on_or_before: endDate } },
           ],
         },
-        sorts: [{ property: 'Date', direction: 'ascending' }],
+        sorts: [
+          { property: 'Date', direction: 'descending' },
+          { timestamp: 'created_time', direction: 'descending' },
+        ],
       }
     }
 
@@ -198,6 +204,7 @@ export async function GET(request: Request) {
         ...r,
         _receiptUrl: receiptUrl,
         _type: extractRecordType(props),
+        createdTime: r.created_time,
       }
     })
     return NextResponse.json(enriched)

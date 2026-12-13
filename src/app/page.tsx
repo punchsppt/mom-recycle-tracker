@@ -13,6 +13,7 @@ type Entry = {
   total: number | null
   receiptUrl?: string | null
   _type?: string // populated from backend enrichment
+  createdTime?: string // Notion creation timestamp for secondary sort
 }
 
 interface LatestPriceInfo {
@@ -86,6 +87,7 @@ function notioPageToEntry(page: Record<string, unknown>): Entry {
     item: getText('Item'), date: getDate('Date'),
     weight: getNumber('Weight'), pricePerKg: getNumber('PricePerKg'), total: getNumber('Total'),
     receiptUrl, _type: entryType,
+    createdTime: (page as any).created_time ?? undefined,
   }
 }
 
@@ -344,25 +346,25 @@ export default function Home() {
     setLoading(true)
     try {
       const res = await fetch(`/api/records?year=${year}&month=${month}`)
-      if (res.ok) { const data = await res.json(); setEntries(data.map(notioPageToEntry)) }
+      if (res.ok) { const data = await res.json(); setEntries(data.map(notioPageToEntry)); return data }
     } catch(e) { console.error(e) } finally { setLoading(false) }
+    return null
   }, [year, month])
 
   useEffect(() => { fetchRecords() }, [fetchRecords])
 
-  // Pre-compute running balances for history cards (bottom-to-top accumulation).
   // Pre-compute running balances for history cards.
   // Sort newest→oldest (top→bottom) first, then accumulate from oldest (bottom) → newest (top).
   // This ensures older cards at the bottom keep their exact balance forever
   // when new records are added above them.
   const entryBalances: Record<string, number> = useMemo(() => {
-    // Sort strictly newest-first: date descending, then latest-created-on-date first.
+    // Sort strictly newest-first: ISO date descending, then createdTime descending for ties.
     const sorted = [...entries].sort((a, b) => {
-      // Primary: date descending (newest first)
+      // Primary: ISO date descending (YYYY-MM-DD sorts correctly with localeCompare)
       const cmp = (b.date || '').localeCompare(a.date || '')
       if (cmp !== 0) return cmp
-      // Secondary: entry ID descending (newer items within same date go first)
-      return (b.id || '').localeCompare(a.id || '')
+      // Secondary: createdTime descending (newly-created items on same date go to top)
+      return (b.createdTime ?? '').localeCompare(a.createdTime ?? '')
     })
     const result: Record<string, number> = {}
     let running = 0
@@ -483,22 +485,25 @@ export default function Home() {
 
       const res = await fetch('/api/records', { method: 'POST', body })
       if (res.ok) {
-        // Compute current net balance for the toast
-        const wasteIncome = entries.filter(e => e._type === 'ขายขยะ').reduce((s, e) => s + (e.total ?? 0), 0)
-        const topUpIncome = entries.filter(e => e._type === 'เติมเงิน').reduce((s, e) => s + (e.total ?? 0), 0)
-        const deductionExpense = entries.filter(e => e._type === 'หักฌาปนกิจ').reduce((s, e) => s + (e.total ?? 0), 0)
-        const netBalance = wasteIncome + topUpIncome - deductionExpense
-
-        setToastNetBalance(netBalance)
-        setSubmitStatus('success')
+        // Reset form + hold for visual feedback before showing toast
         setTimeout(async () => {
           const d = new Date()
           setFormDate(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`)
           resetForm()
-          await fetchRecords()
+          // Fetch fresh entries — `fetchRecords` now returns the raw data
+          const refreshed = await fetchRecords() ?? []
+          // Compute exact net balance from freshly-loaded entries so toast shows the real updated total
+          let netBalance = 0
+          for (const e of refreshed) {
+            const t = (e as any)._type || 'ขายขยะ'
+            const amt = (e as any).total ?? 0
+            netBalance += (t === 'หักฌาปนกิจ') ? -Math.abs(amt) : Math.abs(amt)
+          }
+          setToastNetBalance(netBalance)
+          setSubmitStatus('success')
           // Trigger scroll to history now that entries are refreshed
           setShouldScrollAfterSave(true)
-          // Auto-dismiss toast after 3.5 s total
+          // Auto-dismiss toast after 3.5 s
           setTimeout(() => setSubmitStatus('idle'), 3500)
         }, 2200)
       } else {
