@@ -377,30 +377,29 @@ export default function Home() {
 
   useEffect(() => { fetchRecords() }, [])
 
-  // Pre-compute running balances for history cards.
-  // Sort newest→oldest (top→bottom) first, then accumulate from oldest (bottom) → newest (top).
-  // This ensures older cards at the bottom keep their exact balance forever
-  // when new records are added above them.
-  const entryBalances: Record<string, number> = useMemo(() => {
-    // Sort strictly newest-first: ISO date descending, then createdTime descending for ties.
-    const sorted = [...entries].sort((a, b) => {
-      // Primary: ISO date descending (YYYY-MM-DD sorts correctly with localeCompare)
+  // ── Single chronological sort: newest-first (date desc, createdTime desc) ──
+  const sortedRecords = useMemo(() => {
+    return [...entries].sort((a, b) => {
       const cmp = (b.date || '').localeCompare(a.date || '')
       if (cmp !== 0) return cmp
-      // Secondary: createdTime descending (newly-created items on same date go to top)
       return (b.createdTime ?? '').localeCompare(a.createdTime ?? '')
     })
+  }, [entries])
+
+  // Pre-compute running balances for history cards.
+  // Iterate backwards over sortedRecords (oldest → newest) so older bottom
+  // cards keep their exact balance forever when new records appear above them.
+  const entryBalances: Record<string, number> = useMemo(() => {
     const result: Record<string, number> = {}
     let running = 0
-    // Accumulate bottom-to-top: oldest → newest
-    for (let i = sorted.length - 1; i >= 0; i--) {
-      const r = sorted[i]
+    for (let i = sortedRecords.length - 1; i >= 0; i--) {
+      const r = sortedRecords[i]
       const signedAmount = r._type === 'หักฌาปนกิจ' ? -Math.abs(r.total ?? 0) : Math.abs(r.total ?? 0)
       running += signedAmount
       result[r.id] = running
     }
     return result
-  }, [entries])
+  }, [sortedRecords])
 
   // ── Monthly filter & display records ──────────────────────────────────
 
@@ -414,17 +413,17 @@ export default function Home() {
 
   // Records matching the selected year/month (client-side safety net)
   const monthlyRecords = useMemo(() => {
-    return entries.filter(e => {
+    return sortedRecords.filter(e => {
       const d = parseRecordDate(e.date || '')
       return d && d.year === year && d.month === month
     })
-  }, [entries, year, month])
+  }, [sortedRecords, year, month])
 
-  // Determine which set to show for history list based on historyFilter
-  const historyDisplayRecords = historyFilter === 'month' ? monthlyRecords : entries
+  // Determine which set to show for history list based on historyFilter — always from sortedRecords
+  const historyDisplayRecords = historyFilter === 'month' ? monthlyRecords : sortedRecords
 
   // Determine which set to show for summary card based on summaryScope
-  const displayRecords = summaryScope === 'all' ? entries : monthlyRecords
+  const displayRecords = summaryScope === 'all' ? sortedRecords : monthlyRecords
 
   // Handle category selection — auto-fill price from Notion history or fallback
   const handleCategorySelect = (key: string) => {
