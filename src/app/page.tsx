@@ -693,7 +693,7 @@ export default function Home() {
       <header className="relative overflow-hidden px-4 pt-6 pb-4">
         <div className="absolute inset-0 bg-gradient-to-br from-[#6B5B9A] via-[#4C3F78] to-[#5B4B8A] opacity-[0.06]" />
         <div className="relative mx-auto max-w-md flex items-center gap-3 mb-2">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#6B5B9A] to-[#4C3F78] flex items-center justify-center shadow-lg shadow-[#4C3F78]/20">
+          <div className="w-12 h-12 rounded-2xl bg-violet-100 border border-violet-200 flex items-center justify-center">
             <span className="text-xl">♻️</span>
           </div>
           <div>
@@ -771,7 +771,7 @@ export default function Home() {
           const latestDateFormatted = fmtDDMM(latestDate)
 
           return (
-          <div className="bg-gradient-to-br from-[#5B4B8A] via-[#4C3F78] to-[#3A305C] rounded-3xl p-5 shadow-xl shadow-[#3A305C]/20 text-white relative overflow-hidden">
+          <div className="bg-gradient-to-br from-violet-600 via-purple-600 to-violet-700 rounded-3xl p-5 shadow-xl shadow-violet-700/20 text-white relative overflow-hidden">
             <div className="absolute -top-8 -right-8 w-32 h-32 rounded-full bg-white/[0.07]" />
             <div className="absolute -bottom-12 -left-12 w-40 h-40 rounded-full bg-white/[0.05]" />
             <div className="relative">
@@ -1036,20 +1036,20 @@ export default function Home() {
               </div>
 
               {/* Live Total Display */}
-              <div className="bg-[#EEF2EB] border border-emerald-300 rounded-2xl p-4">
+              <div className="bg-violet-50/80 border-violet-200 rounded-2xl p-4">
                 <div className="flex justify-between items-center gap-2">
-                  <span className="text-sm font-semibold text-emerald-600">ยอดเงินที่ได้รับ</span>
+                  <span className="text-sm font-semibold text-violet-900">ยอดเงินที่ได้รับ</span>
                   {!manualTotal && computedTotal !== null ? (
                     <button type="button" onClick={() => setManualTotal(computedTotal)}
                       className="w-auto text-right cursor-pointer transition-transform active:scale-[0.98] flex-shrink-0">
-                      <span className="text-2xl font-bold text-emerald-700">{computedTotal.toFixed(2)}</span>
-                      <span className="ml-0.5 text-lg font-bold text-emerald-600">฿</span>
-                      <span className="block text-xs text-[#5B8A6A] mt-0.5 text-right">กดเพื่อแก้ไขจำนวนเงิน</span>
+                      <span className="text-2xl font-bold text-violet-700">{computedTotal.toFixed(2)}</span>
+                      <span className="ml-0.5 text-lg font-bold text-violet-600">฿</span>
+                      <span className="block text-xs text-violet-400 mt-0.5 text-right">กดเพื่อแก้ไขจำนวนเงิน</span>
                     </button>
                   ) : manualTotal !== null ? (
                     <input type="number" inputMode="decimal" step="0.01" min="0"
                       value={manualTotal} onChange={e => setManualTotal(parseFloat(e.target.value) || 0)}
-                      className="w-auto text-right text-2xl font-bold text-emerald-700 bg-transparent outline-none border-none flex-1" />
+                      className="w-auto text-right text-2xl font-bold text-violet-700 bg-transparent outline-none border-none flex-1" />
                   ) : (
                     <span className="text-2xl font-bold text-slate-300">0.00 ฿</span>
                   )}
@@ -1065,7 +1065,7 @@ export default function Home() {
                 onSelect={handlePhotoChange}
                 onRemove={removePhoto}
                 label="📸 แนบรูปใบเสร็จ (ถ้ามี)"
-                modeColors="emerald"
+                modeColors="purple"
               />
             </>)
 }
@@ -1182,7 +1182,7 @@ export default function Home() {
                 ${isLoading || ((entryMode === 'deduction' && !dedAmount && !customDedAmount.trim()) || (entryMode === 'topup' && parseFloat(topUpAmount) <= 0))
                   ? 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none'
                   : entryMode === 'waste'
-                  ? 'bg-[#5B4B8A] hover:bg-[#4C3F78] text-white shadow-[#3A305C]/25'
+                  ? 'bg-violet-600 hover:bg-violet-700 text-white shadow-violet-600/25'
                     : entryMode === 'deduction'
                       ? 'bg-gradient-to-r from-red-500 to-rose-600 text-white hover:from-red-600 hover:to-rose-700 shadow-red-500/25'
                       : 'bg-[#6B5B9A] hover:bg-[#4C3F78] text-white shadow-[#4C3F78]/25'
