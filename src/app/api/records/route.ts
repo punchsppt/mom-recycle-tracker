@@ -253,8 +253,8 @@ export async function POST(request: Request) {
     const properties: Record<string, unknown> = {
       Item: { title: [{ text: { content: item } }] },
       Date: { date: { start: date } },
-      Weight: !isNaN(weight) && weight > 0 ? { number: weight } : null,
-      PricePerKg: !isNaN(pricePerKg) && pricePerKg > 0 ? { number: pricePerKg } : null,
+      Weight: !isNaN(weight) && (typeValue === 'ขายขยะ' ? weight > 0 : true) ? { number: weight } : null,
+      PricePerKg: !isNaN(pricePerKg) && (typeValue === 'ขายขยะ' ? pricePerKg > 0 : true) ? { number: pricePerKg } : null,
       Total: !isNaN(total) && total >= 0 ? { number: total } : null,
       Type: { select: { name: typeValue } },
     }

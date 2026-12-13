@@ -1002,7 +1002,7 @@ export default function Home() {
 }
 
             {/* Submit Button */}
-            <button type="submit" disabled={!hasValidInputs || isLoading || (entryMode === 'waste' ? !hasValidInputs : false) || (entryMode === 'deduction' ? (!dedAmount && !customDedAmount.trim()) : false) || (entryMode === 'topup' ? parseFloat(topUpAmount) <= 0 : false)}
+            <button type="submit" disabled={isLoading || (entryMode === 'waste' ? !hasValidInputs : false) || (entryMode === 'deduction' ? (!dedAmount && !customDedAmount.trim()) : false) || (entryMode === 'topup' ? parseFloat(topUpAmount) <= 0 : false)}
               className={`
                 w-full rounded-2xl py-4 text-lg font-semibold shadow-md transition-all active:scale-[0.99]
                 ${isLoading || ((entryMode === 'deduction' && !dedAmount && !customDedAmount.trim()) || (entryMode === 'topup' && parseFloat(topUpAmount) <= 0))
