@@ -181,13 +181,12 @@ const PhotoUploadSection = ({ fileInputId, ref, preview, fileName, onSelect, onR
           {fileName && <p className="text-xs text-slate-400 mt-1 px-2 truncate">{fileName}</p>}
         </div>
       ) : (
-        <label htmlFor={fileInputId} className={`flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 ${colors.hoverBg} ${colors.hoverBorder} p-6 cursor-pointer transition-all`}>
-          <svg className={`w-10 h-10 text-slate-400 ${colors.iconColor}`} viewBox="0 0 24 24" fill="none">
-            <path d="M12 16V8m0 0L9 11m3-3l3 3M4 16a2 2 0 01-2-2v-4a2 2 0 012-2h16a2 2 0 012 2v4a2 2 0 01-2 2H4z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-            <path d="M8 14l-2 4h12l-3-6-2-2a2 2 0 00-2 0l-2 2z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+        <label htmlFor={fileInputId} className={`flex items-center justify-center gap-2 rounded-xl border-2 border-dashed ${colors.border} bg-slate-50 ${colors.hoverBg} ${colors.hoverBorder} py-3 px-4 cursor-pointer transition-all`}>
+          <svg className={`w-5 h-5 text-slate-400 ${colors.iconColor}`} viewBox="0 0 24 24" fill="none">
+            <path d="M6.5 7.5l3-3h7a2 2 0 012 2v9a2 2 0 01-2 2h-12a2 2 0 01-2-2v-7a2 2 0 012-2h1.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+            <circle cx="8.5" cy="14.5" r="2" stroke="currentColor" strokeWidth="1.8"/>
           </svg>
-          <span className="text-sm font-semibold text-slate-500">แตะเพื่อถ่ายรูปหรือเลือกไฟล์</span>
-          <span className="text-xs text-slate-400">JPEG, PNG • สูงสุด 10 MB</span>
+          <span className="text-sm font-semibold text-slate-500">แตะเพื่อถ่ายรูป / แนบใบเสร็จ</span>
           <input id={fileInputId} ref={ref} type="file" accept="image/*" className="hidden" onChange={onSelect} />
         </label>
       )}
@@ -814,8 +813,9 @@ export default function Home() {
             <div>
               <label htmlFor="input-date" className="block text-sm font-semibold text-slate-500 mb-1.5">วันที่ขาย</label>
               <div className="relative w-full max-w-full min-w-0 overflow-hidden">
+                <p className="absolute top-0 left-4 text-lg font-medium text-slate-400 pointer-events-none select-none">{formDate ? formatDateThai(formDate) : 'เลือกวันที่'}</p>
                 <input id="input-date" type="date" value={formDate} onChange={e => setFormDate(e.target.value)}
-                  className="w-full block appearance-none border-2 border-slate-200 bg-white rounded-2xl px-4 py-3 text-lg font-medium text-slate-900 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 outline-none transition" />
+                  className="w-full block appearance-none border-2 border-slate-200 bg-white rounded-2xl px-4 py-7 text-lg font-medium text-slate-900 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 outline-none transition" />
               </div>
             </div>
 
@@ -832,21 +832,17 @@ export default function Home() {
                       <button key={cat.key} type="button"
                         onClick={() => handleCategorySelect(cat.key)}
                         role="radio" aria-checked={selected} aria-label={cat.key}
-                        className={`
-                          relative flex items-center justify-between rounded-xl border-2 p-2.5
-                          transition-all duration-200 select-none touch-manipulation
-                          ${selected
+                        className={`relative flex items-center gap-2 rounded-xl border-2 p-2.5 transition-all duration-200 select-none touch-manipulation ${selected
                             ? cat.activeBg + ' ' + cat.activeBorder + ' text-white shadow-md'
-                            : cat.inactiveBg + ' ' + cat.inactiveBorder + ' text-slate-700 hover:border-emerald-300 hover:shadow-sm'
-                          }`}
+                            : cat.inactiveBg + ' ' + cat.inactiveBorder + ' text-slate-700 hover:border-emerald-300 hover:shadow-sm'}`}
                       >
-                        <span className="text-lg leading-none">{cat.icon}</span>
+                        <span className="shrink-0 text-lg leading-none">{cat.icon}</span>
+                        <span className={'flex-1 min-w-0 text-sm font-semibold leading-snug text-left ' + (selected ? 'text-white' : 'text-slate-700')}>{cat.key}</span>
                         {!selected && displayPrice != null && (
-                          <span className="text-xs font-bold text-slate-400">฿{displayPrice.toFixed(1)}</span>
+                          <span className="shrink-0 ml-1 text-xs font-medium opacity-70 bg-white/60 px-1.5 py-0.5 rounded-md">฿{displayPrice.toFixed(1)}</span>
                         )}
-                        <span className={'text-xs font-semibold leading-tight mt-0.5 w-full truncate ' + (selected ? 'text-white' : 'text-slate-700')}>{cat.key}</span>
                         {selectedCat === cat && (
-                          <div className="absolute top-1 right-1 w-4 h-4 bg-white/30 rounded-full flex items-center justify-center">
+                          <div className="absolute inset-y-1 right-1 w-4 h-4 bg-white/30 rounded-full flex items-center justify-center">
                             <svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2.5 6l2.5 2.5L9.5 3.5" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
                           </div>
                         )}
@@ -1089,7 +1085,7 @@ export default function Home() {
         <div ref={historySectionRef}>
           <div className="flex items-center gap-2.5 mb-3">
             <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-slate-600 to-slate-700 flex items-center justify-center text-base">📋</div>
-            <h2 className="text-lg font-bold text-slate-800">ประวัติการขาย</h2>
+            <h2 className="text-lg font-bold text-slate-800">ประวัติรายการ</h2>
           </div>
 
           {loading ? (
