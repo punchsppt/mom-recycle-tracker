@@ -349,27 +349,18 @@ export default function Home() {
 
   useEffect(() => { fetchRecords() }, [fetchRecords])
 
-  // Pre-compute running balances for history cards (chronological oldest→newest).
-  // Each card shows the balance AFTER that transaction — i.e., what the account held
-  // once that record was applied. Oldest cards at the bottom keep their exact balance
-  // forever; newest card at the top always shows the current net balance.
+  // Pre-compute running balances for history cards (bottom-to-top accumulation).
+  // Rendered list: entries[0] = newest (top), entries[N-1] = oldest (bottom).
+  // We accumulate from oldest → newest so old-card balances never shift when new records arrive.
   const entryBalances: Record<string, number> = useMemo(() => {
-    // Stable sort: oldest-first, with date-second and ID-as-tiebreaker for same-date entries.
-    // Stable descending sort is crucial: without it, equal-date entries shuffle randomly,
-    // which misassigns balances and makes old cards' values drift.
-    const sorted = [...entries].sort((a, b) => {
-      const da = new Date(a.date || 0).getTime()
-      const db = new Date(b.date || 0).getTime()
-      if (da !== db) return da - db // oldest first
-      return (a.id || '').localeCompare(b.id || '') // deterministic tie-break for same-date
-    })
     const result: Record<string, number> = {}
     let running = 0
-    for (const e of sorted) {
-      const amt = e.total ?? 0
-      const t = e._type || 'ขายขยะ'
-      running += (t === 'หักฌาปนกิจ') ? -Math.abs(amt) : amt
-      result[e.id] = running
+    // Iterate backwards: bottom of screen (oldest) → top of screen (newest)
+    for (let i = entries.length - 1; i >= 0; i--) {
+      const r = entries[i]
+      const signedAmount = r._type === 'หักฌาปนกิจ' ? -Math.abs(r.total ?? 0) : Math.abs(r.total ?? 0)
+      running += signedAmount
+      result[r.id] = running
     }
     return result
   }, [entries])
