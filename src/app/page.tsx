@@ -758,6 +758,18 @@ export default function Home() {
           // Overall account balance (used in month-side badge)
           const allTimeNetBalance = aNetBalance
 
+          // Date range for "all" mode — earliest date from sortedRecords (last entry = oldest)
+          const earliestDate = sortedRecords.length > 0 ? sortedRecords[sortedRecords.length - 1].date : ''
+          const latestDate = sortedRecords.length > 0 ? sortedRecords[0].date : ''
+          function fmtDDMM(ds: string) {
+            if (!ds) return ''
+            const p = ds.split('-')
+            if (p.length !== 3) return ds
+            return `${p[2]}/${p[1]}/${p[0]}`
+          }
+          const earliestDateFormatted = fmtDDMM(earliestDate)
+          const latestDateFormatted = fmtDDMM(latestDate)
+
           return (
           <div className="bg-gradient-to-br from-emerald-600 via-emerald-600 to-teal-700 rounded-3xl p-5 shadow-xl shadow-emerald-600/20 text-white relative overflow-hidden">
             <div className="absolute -top-8 -right-8 w-32 h-32 rounded-full bg-white/[0.07]" />
@@ -829,7 +841,7 @@ export default function Home() {
               ) : (
                 <>
                   <div className="min-h-[36px] flex items-center justify-center mb-4">
-                    <span className="text-xs font-semibold text-white/80 bg-white/15 backdrop-blur-sm rounded-full px-3 py-1">ตั้งแต่เริ่มทำบัญชี</span>
+                    <span className="text-xs font-semibold text-white/80 bg-white/15 backdrop-blur-sm rounded-full px-3 py-1">{earliestDateFormatted ? `${earliestDateFormatted} - ปัจจุบัน` : 'ตั้งแต่เริ่มทำบัญชี'}</span>
                   </div>
                   <p className="text-sm font-medium text-white/70 mb-1">ยอดเงินคงเหลือทั้งบัญชี</p>
                   <p className="text-[40px] leading-[1.1] font-bold tracking-tight">{aNetBalance.toFixed(2)}</p>
@@ -846,6 +858,11 @@ export default function Home() {
                       <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-red-300 inline-block"></span> หักฌาปนกิจ ({aEntries.filter(e => e._type === 'หักฌาปนกิจ').length} ครั้ง)</span>
                       <span className="font-bold">-{aDeductionExpense.toFixed(2)}</span>
                     </div>
+                  </div>
+                  {/* Equal-height sub-row — matches month mode */}
+                  <div className="min-h-[32px] flex items-center justify-between mt-2">
+                    <span className="text-xs text-white/50">ยอดสะสมทั้งหมด</span>
+                    <span className="text-xs font-medium bg-white/15 text-white/95 px-2.5 py-1 rounded-full">อัปเดตล่าสุด {latestDateFormatted || 'วันนี้'}</span>
                   </div>
                   <div className="mt-2 flex items-center justify-between">
                     <span onClick={() => { setHistoryFilter('all'); historySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}
