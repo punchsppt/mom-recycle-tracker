@@ -122,7 +122,7 @@ function getCategoryDisplay(itemName: string) {
 
 // ── Image compressor via Canvas API ─────────────────────────────────
 
-async function compressImage(file: File, maxWidth = 1000, quality = 0.7): Promise<Blob> {
+async function compressImage(file: File, maxWidth = 1200, quality = 0.75): Promise<Blob> {
   return new Promise((resolve, reject) => {
     const img = new Image()
     img.onload = () => {
@@ -475,7 +475,7 @@ export default function Home() {
     if (!file.type.startsWith('image/')) { setErrors(['กรุณาเลือกไฟล์รูปภาพเท่านั้น']); return }
     if (file.size > 10 * 1024 * 1024) { setErrors(['ขนาดไฟล์เกิน 10 MB กรุณาเลิกรูปที่เล็กกว่านี้']); return }
     try {
-      const compressed = await compressImage(file, 1000, 0.7)
+      const compressed = await compressImage(file, 1200, 0.75)
       setPhotoFile(compressed as Blob)
       setPhotoPreview(URL.createObjectURL(compressed))
       setPhotoFileName(file.name)
@@ -498,7 +498,7 @@ export default function Home() {
     if (!file.type.startsWith('image/')) { setErrors(['กรุณาเลือกไฟล์รูปภาพเท่านั้น']); return }
     if (file.size > 10 * 1024 * 1024) { setErrors(['ขนาดไฟล์เกิน 10 MB กรุณาเลิกรูปที่เล็กกว่านี้']); return }
     try {
-      const compressed = await compressImage(file, 1000, 0.7)
+      const compressed = await compressImage(file, 1200, 0.75)
       setDedPhotoFile(compressed as Blob)
       setDedPhotoPreview(URL.createObjectURL(compressed))
       setDedPhotoFileName(file.name)
@@ -519,7 +519,7 @@ export default function Home() {
     if (!file.type.startsWith('image/')) { setErrors(['กรุณาเลือกไฟล์รูปภาพเท่านั้น']); return }
     if (file.size > 10 * 1024 * 1024) { setErrors(['ขนาดไฟล์เกิน 10 MB กรุณาเลิกรูปที่เล็กกว่านี้']); return }
     try {
-      const compressed = await compressImage(file, 1000, 0.7)
+      const compressed = await compressImage(file, 1200, 0.75)
       setTransferSlipFile(compressed as Blob)
       setTransferSlipPreview(URL.createObjectURL(compressed))
       setErrors([])
@@ -885,6 +885,18 @@ export default function Home() {
                   )}
                 </div>
               </div>
+
+              {/* Waste receipt photo upload (optional) */}
+              <PhotoUploadSection
+                fileInputId="photo-upload"
+                ref={fileInputRef}
+                preview={photoPreview}
+                fileName={photoFileName}
+                onSelect={handlePhotoChange}
+                onRemove={removePhoto}
+                label="📸 แนบรูปใบเสร็จ (ถ้ามี)"
+                modeColors="emerald"
+              />
             </>)
 }
 
