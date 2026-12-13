@@ -252,6 +252,14 @@ export default function Home() {
   // Entry modes: waste sale / funeral deduction / top-up
   const [entryMode, setEntryMode] = useState<'waste' | 'deduction' | 'topup'>('waste')
 
+  // Summary scope toggle — monthly vs all-time
+  const [summaryScope, setSummaryScope] = useState<'month' | 'all'>('month')
+
+  // All-time aggregate stats
+  const [allTimeWaste, setAllTimeWaste] = useState({ total: 0, count: 0 })
+  const [allTimeTopUp, setAllTimeTopUp] = useState({ total: 0, count: 0 })
+  const [allTimeDeduction, setAllTimeDeduction] = useState({ total: 0, count: 0 })
+
   // Deduction mode state
   const [dedAmount, setDedAmount] = useState<number | null>(null)
   const [customDedAmount, setCustomDedAmount] = useState<string>('')
@@ -273,6 +281,19 @@ export default function Home() {
     setFormDate(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`)
     setYear(d.getFullYear()); setMonth(d.getMonth()+1)
   }, [])
+
+  // Compute all-time aggregates whenever entries change
+  useEffect(() => {
+    let wTot = 0, wCnt = 0, tTot = 0, tCnt = 0, dTot = 0, dCnt = 0
+    for (const e of entries) {
+      if (e._type === 'ขายขยะ') { wTot += e.total ?? 0; wCnt++ }
+      else if (e._type === 'เติมเงิน') { tTot += e.total ?? 0; tCnt++ }
+      else if (e._type === 'หักฌาปนกิจ') { dTot += e.total ?? 0; dCnt++ }
+    }
+    setAllTimeWaste({ total: wTot, count: wCnt })
+    setAllTimeTopUp({ total: tTot, count: tCnt })
+    setAllTimeDeduction({ total: dTot, count: dCnt })
+  }, [entries])
 
   // Fetch latest prices from Notion history on mount
   useEffect(() => {
@@ -693,57 +714,107 @@ export default function Home() {
 
         {/* ═══════ HERO SUMMARY CARD ═══════ */}
         {(() => {
-          const wasteIncome = entries.filter(e => e._type === 'ขายขยะ').reduce((s, e) => s + (e.total ?? 0), 0)
-          const topUpIncome = entries.filter(e => e._type === 'เติมเงิน').reduce((s, e) => s + (e.total ?? 0), 0)
-          const deductionExpense = entries.filter(e => e._type === 'หักฌาปนกิจ').reduce((s, e) => s + (e.total ?? 0), 0)
-          const netBalance = wasteIncome + topUpIncome - deductionExpense
-          const totalTrips = entries.length
+          // Monthly figures (always computed for display in "month" mode)
+          const mWasteIncome = entries.filter(e => e._type === 'ขายขยะ').reduce((s, e) => s + (e.total ?? 0), 0)
+          const mTopUpIncome = entries.filter(e => e._type === 'เติมเงิน').reduce((s, e) => s + (e.total ?? 0), 0)
+          const mDeductionExpense = entries.filter(e => e._type === 'หักฌาปนกิจ').reduce((s, e) => s + (e.total ?? 0), 0)
+          const mNetBalance = mWasteIncome + mTopUpIncome - mDeductionExpense
+          const mTotalTrips = entries.length
+
+          // All-time figures
+          const aWasteIncome = allTimeWaste.total
+          const aTopUpIncome = allTimeTopUp.total
+          const aDeductionExpense = allTimeDeduction.total
+          const aNetBalance = aWasteIncome + aTopUpIncome - aDeductionExpense
+          const aTotalRecords = entries.length
 
           return (
           <div className="bg-gradient-to-br from-emerald-600 via-emerald-600 to-teal-700 rounded-3xl p-5 shadow-xl shadow-emerald-600/20 text-white relative overflow-hidden">
             <div className="absolute -top-8 -right-8 w-32 h-32 rounded-full bg-white/[0.07]" />
             <div className="absolute -bottom-12 -left-12 w-40 h-40 rounded-full bg-white/[0.05]" />
             <div className="relative">
-              <div className="flex items-center justify-between mb-4">
-                <button onClick={() => changeMonth(-1)} aria-label="เดือนก่อนหน้า"
-                  className="flex items-center gap-1 text-white/60 hover:text-white px-2 py-1.5 rounded-xl hover:bg-white/10 active:bg-white/15 transition-all">
-                  <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 3L6 9l6 6"/></svg>
-                  <span className="hidden sm:inline text-sm font-medium">ก่อนหน้า</span>
+              {/* Scope Toggle */}
+              <div className="flex items-center justify-center gap-1 mb-3 p-0.5 bg-black/15 rounded-xl">
+                <button onClick={() => setSummaryScope('month')}
+                  className={`flex-1 py-1.5 px-3 rounded-lg text-sm font-semibold transition-all ${
+                    summaryScope === 'month' ? 'bg-white/20 text-white shadow-sm' : 'text-white/60 hover:text-white/90'}`}>
+                  รายเดือน
                 </button>
-                <span className="text-sm font-semibold text-white/90 bg-white/15 backdrop-blur-sm rounded-full px-4 py-1.5">
-                  {MONTHS_TH[month - 1]} {thaiYear(year)}
-                </span>
-                <button onClick={() => changeMonth(1)} aria-label="เดือนถัดไป"
-                  className="flex items-center gap-1 text-white/60 hover:text-white px-2 py-1.5 rounded-xl hover:bg-white/10 active:bg-white/15 transition-all">
-                  <span className="hidden sm:inline text-sm font-medium">ถัดไป</span>
-                  <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M6 3l6 6-6 6"/></svg>
+                <button onClick={() => setSummaryScope('all')}
+                  className={`flex-1 py-1.5 px-3 rounded-lg text-sm font-semibold transition-all ${
+                    summaryScope === 'all' ? 'bg-white/20 text-white shadow-sm' : 'text-white/60 hover:text-white/90'}`}>
+                  รวมทั้งหมด
                 </button>
               </div>
-              <p className="text-sm font-medium text-white/70 mb-1">ยอดคงเหลือสุทธิ</p>
-              <p className="text-[40px] leading-[1.1] font-bold tracking-tight">{netBalance.toFixed(2)}</p>
-              <div className="space-y-1 mt-3 text-sm">
-                <div className="flex items-center justify-between text-white/90">
-                  <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-emerald-300 inline-block"></span> ขายขยะ ({entries.filter(e => e._type === 'ขายขยะ').length} ครั้ง)</span>
-                  <span className="font-bold">+{wasteIncome.toFixed(2)}</span>
-                </div>
-                {topUpIncome > 0 && (
-                  <div className="flex items-center justify-between text-white/90">
-                    <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-blue-300 inline-block"></span> เติมเงิน</span>
-                    <span className="font-bold">+{topUpIncome.toFixed(2)}</span>
+
+              {summaryScope === 'month' ? (
+                <>
+                  <div className="flex items-center justify-between mb-4">
+                    <button onClick={() => changeMonth(-1)} aria-label="เดือนก่อนหน้า"
+                      className="flex items-center gap-1 text-white/60 hover:text-white px-2 py-1.5 rounded-xl hover:bg-white/10 active:bg-white/15 transition-all">
+                      <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 3L6 9l6 6"/></svg>
+                      <span className="hidden sm:inline text-sm font-medium">ก่อนหน้า</span>
+                    </button>
+                    <span className="text-sm font-semibold text-white/90 bg-white/15 backdrop-blur-sm rounded-full px-4 py-1.5">
+                      {MONTHS_TH[month - 1]} {thaiYear(year)}
+                    </span>
+                    <button onClick={() => changeMonth(1)} aria-label="เดือนถัดไป"
+                      className="flex items-center gap-1 text-white/60 hover:text-white px-2 py-1.5 rounded-xl hover:bg-white/10 active:bg-white/15 transition-all">
+                      <span className="hidden sm:inline text-sm font-medium">ถัดไป</span>
+                      <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M6 3l6 6-6 6"/></svg>
+                    </button>
                   </div>
-                )}
-                {deductionExpense > 0 && (
-                  <div className="flex items-center justify-between text-white/90 border-t border-white/20 pt-1">
-                    <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-red-300 inline-block"></span> หักฌาปนกิจ</span>
-                    <span className="font-bold">-{deductionExpense.toFixed(2)}</span>
+                  <p className="text-sm font-medium text-white/70 mb-1">ยอดคงเหลือสุทธิ</p>
+                  <p className="text-[40px] leading-[1.1] font-bold tracking-tight">{mNetBalance.toFixed(2)}</p>
+                  <div className="space-y-1 mt-3 text-sm">
+                    <div className="flex items-center justify-between text-white/90">
+                      <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-emerald-300 inline-block"></span> ขายขยะ ({entries.filter(e => e._type === 'ขายขยะ').length} ครั้ง)</span>
+                      <span className="font-bold">+{mWasteIncome.toFixed(2)}</span>
+                    </div>
+                    {mTopUpIncome > 0 && (
+                      <div className="flex items-center justify-between text-white/90">
+                        <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-blue-300 inline-block"></span> เติมเงิน</span>
+                        <span className="font-bold">+{mTopUpIncome.toFixed(2)}</span>
+                      </div>
+                    )}
+                    {mDeductionExpense > 0 && (
+                      <div className="flex items-center justify-between text-white/90 border-t border-white/20 pt-1">
+                        <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-red-300 inline-block"></span> หักฌาปนกิจ</span>
+                        <span className="font-bold">-{mDeductionExpense.toFixed(2)}</span>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-              <div className="mt-2">
-                <span className="inline-flex items-center gap-1 px-3 py-1 bg-white/15 backdrop-blur-sm rounded-full text-xs font-semibold text-white/90">
-                  รวม {totalTrips} รายการ
-                </span>
-              </div>
+                  <div className="mt-2">
+                    <span className="inline-flex items-center gap-1 px-3 py-1 bg-white/15 backdrop-blur-sm rounded-full text-xs font-semibold text-white/90">
+                      รวม {mTotalTrips} รายการ
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm font-medium text-white/70 mb-1">สรุปยอดสะสมทั้งหมด</p>
+                  <p className="text-[40px] leading-[1.1] font-bold tracking-tight">{aNetBalance.toFixed(2)}</p>
+                  <div className="space-y-1 mt-3 text-sm">
+                    <div className="flex items-center justify-between text-white/90">
+                      <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-emerald-300 inline-block"></span> ขายขยะ ({allTimeWaste.count} ครั้ง)</span>
+                      <span className="font-bold">+{aWasteIncome.toFixed(2)}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-white/90">
+                      <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-blue-300 inline-block"></span> เติมเงิน ({allTimeTopUp.count} ครั้ง)</span>
+                      <span className="font-bold">+{aTopUpIncome.toFixed(2)}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-white/90 border-t border-white/20 pt-1">
+                      <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-red-300 inline-block"></span> หักฌาปนกิจ ({allTimeDeduction.count} ครั้ง)</span>
+                      <span className="font-bold">-{aDeductionExpense.toFixed(2)}</span>
+                    </div>
+                  </div>
+                  <div className="mt-2">
+                    <span className="inline-flex items-center gap-1 px-3 py-1 bg-white/15 backdrop-blur-sm rounded-full text-xs font-semibold text-white/90">
+                      รวม {aTotalRecords} รายการ
+                    </span>
+                  </div>
+                </>
+              )}
             </div>
           </div>
           )
@@ -1036,6 +1107,15 @@ export default function Home() {
                   <span className="text-2xl font-bold text-blue-700">{(parseFloat(topUpAmount) || 0).toFixed(2)}<span className="ml-0.5 text-lg font-bold text-blue-600"> ฿</span></span>
                 </div>
               </div>
+
+              {/* Cumulative top-up badge */}
+              {allTimeTopUp.total > 0 && (
+                <div className="mt-2 inline-flex items-center gap-1 px-3 py-1.5 bg-blue-100 rounded-full text-xs font-semibold text-blue-700">
+                  <span>ยอดเติมเงินสะสมทั้งหมด:</span>
+                  <span>{allTimeTopUp.total.toFixed(2)} บ.</span>
+                  <span className="text-blue-500">({allTimeTopUp.count} ครั้ง)</span>
+                </div>
+              )}
 
               {/* Transfer slip photo upload (optional) */}
               <PhotoUploadSection
