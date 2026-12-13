@@ -366,13 +366,13 @@ export default function Home() {
   const fetchRecords = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await fetch(`/api/records?year=${year}&month=${month}`)
+      const res = await fetch(`/api/records`)
       if (res.ok) { const data = await res.json(); setEntries(data.map(notioPageToEntry)); return data }
     } catch(e) { console.error(e) } finally { setLoading(false) }
     return null
-  }, [year, month])
+  }, [])
 
-  useEffect(() => { fetchRecords() }, [fetchRecords])
+  useEffect(() => { fetchRecords() }, [])
 
   // Pre-compute running balances for history cards.
   // Sort newest→oldest (top→bottom) first, then accumulate from oldest (bottom) → newest (top).
@@ -398,6 +398,27 @@ export default function Home() {
     }
     return result
   }, [entries])
+
+  // ── Monthly filter & display records ──────────────────────────────────
+
+  // Parse ISO date (YYYY-MM-DD) → { year (CE), month (1–12) }
+  function parseRecordDate(ds: string) {
+    if (!ds) return null
+    const parts = ds.split('-')
+    if (parts.length !== 3) return null
+    return { year: parseInt(parts[0]), month: parseInt(parts[1]) }
+  }
+
+  // Records matching the selected year/month (client-side safety net)
+  const monthlyRecords = useMemo(() => {
+    return entries.filter(e => {
+      const d = parseRecordDate(e.date || '')
+      return d && d.year === year && d.month === month
+    })
+  }, [entries, year, month])
+
+  // Determine which set to show based on summaryScope
+  const displayRecords = summaryScope === 'all' ? entries : monthlyRecords
 
   // Handle category selection — auto-fill price from Notion history or fallback
   const handleCategorySelect = (key: string) => {
@@ -714,19 +735,21 @@ export default function Home() {
 
         {/* ═══════ HERO SUMMARY CARD ═══════ */}
         {(() => {
-          // Monthly figures (always computed for display in "month" mode)
-          const mWasteIncome = entries.filter(e => e._type === 'ขายขยะ').reduce((s, e) => s + (e.total ?? 0), 0)
-          const mTopUpIncome = entries.filter(e => e._type === 'เติมเงิน').reduce((s, e) => s + (e.total ?? 0), 0)
-          const mDeductionExpense = entries.filter(e => e._type === 'หักฌาปนกิจ').reduce((s, e) => s + (e.total ?? 0), 0)
+          // Monthly figures (from displayRecords when scope='month', else all)
+          const dFiltered = summaryScope === 'month' ? displayRecords : entries
+          const mWasteIncome = dFiltered.filter(e => e._type === 'ขายขยะ').reduce((s, e) => s + (e.total ?? 0), 0)
+          const mTopUpIncome = dFiltered.filter(e => e._type === 'เติมเงิน').reduce((s, e) => s + (e.total ?? 0), 0)
+          const mDeductionExpense = dFiltered.filter(e => e._type === 'หักฌาปนกิจ').reduce((s, e) => s + (e.total ?? 0), 0)
           const mNetBalance = mWasteIncome + mTopUpIncome - mDeductionExpense
-          const mTotalTrips = entries.length
+          const mTotalTrips = dFiltered.length
 
-          // All-time figures
-          const aWasteIncome = allTimeWaste.total
-          const aTopUpIncome = allTimeTopUp.total
-          const aDeductionExpense = allTimeDeduction.total
+          // All-time figures (always across ALL loaded records)
+          const aEntries = entries
+          const aWasteIncome = aEntries.filter(e => e._type === 'ขายขยะ').reduce((s, e) => s + (e.total ?? 0), 0)
+          const aTopUpIncome = aEntries.filter(e => e._type === 'เติมเงิน').reduce((s, e) => s + (e.total ?? 0), 0)
+          const aDeductionExpense = aEntries.filter(e => e._type === 'หักฌาปนกิจ').reduce((s, e) => s + (e.total ?? 0), 0)
           const aNetBalance = aWasteIncome + aTopUpIncome - aDeductionExpense
-          const aTotalRecords = entries.length
+          const aTotalRecords = aEntries.length
 
           return (
           <div className="bg-gradient-to-br from-emerald-600 via-emerald-600 to-teal-700 rounded-3xl p-5 shadow-xl shadow-emerald-600/20 text-white relative overflow-hidden">
@@ -768,7 +791,7 @@ export default function Home() {
                   <p className="text-[40px] leading-[1.1] font-bold tracking-tight">{mNetBalance.toFixed(2)}</p>
                   <div className="space-y-1 mt-3 text-sm">
                     <div className="flex items-center justify-between text-white/90">
-                      <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-emerald-300 inline-block"></span> ขายขยะ ({entries.filter(e => e._type === 'ขายขยะ').length} ครั้ง)</span>
+                      <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-emerald-300 inline-block"></span> ขายขยะ ({displayRecords.filter(e => e._type === 'ขายขยะ').length} ครั้ง)</span>
                       <span className="font-bold">+{mWasteIncome.toFixed(2)}</span>
                     </div>
                     {mTopUpIncome > 0 && (
@@ -796,15 +819,15 @@ export default function Home() {
                   <p className="text-[40px] leading-[1.1] font-bold tracking-tight">{aNetBalance.toFixed(2)}</p>
                   <div className="space-y-1 mt-3 text-sm">
                     <div className="flex items-center justify-between text-white/90">
-                      <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-emerald-300 inline-block"></span> ขายขยะ ({allTimeWaste.count} ครั้ง)</span>
+                      <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-emerald-300 inline-block"></span> ขายขยะ ({aEntries.filter(e => e._type === 'ขายขยะ').length} ครั้ง)</span>
                       <span className="font-bold">+{aWasteIncome.toFixed(2)}</span>
                     </div>
                     <div className="flex items-center justify-between text-white/90">
-                      <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-blue-300 inline-block"></span> เติมเงิน ({allTimeTopUp.count} ครั้ง)</span>
+                      <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-blue-300 inline-block"></span> เติมเงิน ({aEntries.filter(e => e._type === 'เติมเงิน').length} ครั้ง)</span>
                       <span className="font-bold">+{aTopUpIncome.toFixed(2)}</span>
                     </div>
                     <div className="flex items-center justify-between text-white/90 border-t border-white/20 pt-1">
-                      <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-red-300 inline-block"></span> หักฌาปนกิจ ({allTimeDeduction.count} ครั้ง)</span>
+                      <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-red-300 inline-block"></span> หักฌาปนกิจ ({aEntries.filter(e => e._type === 'หักฌาปนกิจ').length} ครั้ง)</span>
                       <span className="font-bold">-{aDeductionExpense.toFixed(2)}</span>
                     </div>
                   </div>
@@ -1181,7 +1204,7 @@ export default function Home() {
                 </div>
               ))}
             </div>
-          ) : entries.length === 0 ? (
+          ) : displayRecords.length === 0 ? (
             <div className="bg-white rounded-2xl p-10 shadow-sm border border-slate-100 text-center">
               <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-gradient-to-br from-slate-100 to-slate-50 mb-4">
                 <span className="text-4xl">📦</span>
@@ -1191,7 +1214,7 @@ export default function Home() {
             </div>
           ) : (
             <div className="space-y-3">
-              {entries.slice(0, showAllHistory ? undefined : 5).map(entry => {
+              {displayRecords.slice(0, showAllHistory ? undefined : 5).map(entry => {
                 const runBal = entryBalances[entry.id] ?? 0
 
                 const entryType = entry._type || 'ขายขยะ'
@@ -1293,11 +1316,11 @@ export default function Home() {
                 )
               })}
               {/* ═══════ COLLAPSE / EXPAND TOGGLE ═══════ */}
-              {entries.length > 5 && (
+              {displayRecords.length > 5 && (
                 <button type="button"
                   onClick={() => setShowAllHistory(prev => !prev)}
                   className="w-full py-3.5 rounded-2xl border-2 border-slate-200 bg-white text-slate-600 font-bold text-base transition-all active:scale-[0.98] hover:border-emerald-300 hover:bg-emerald-50 flex items-center justify-center gap-1">
-                  {showAllHistory ? 'ย่อรายการ ⌃' : `ดูรายการทั้งหมด (อีก ${entries.length - 5} รายการ) ⌄`}
+                  {showAllHistory ? 'ย่อรายการ ⌃' : `ดูรายการทั้งหมด (อีก ${displayRecords.length - 5} รายการ) ⌄`}
                 </button>
               )}
             </div>
