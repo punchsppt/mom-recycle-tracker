@@ -749,12 +749,14 @@ export default function Home() {
           const mTotalTrips = dFiltered.length
 
           // All-time figures (always across ALL loaded records)
-          const aEntries = entries
+          const aEntries = sortedRecords
           const aWasteIncome = aEntries.filter(e => e._type === 'ขายขยะ').reduce((s, e) => s + (e.total ?? 0), 0)
           const aTopUpIncome = aEntries.filter(e => e._type === 'เติมเงิน').reduce((s, e) => s + (e.total ?? 0), 0)
           const aDeductionExpense = aEntries.filter(e => e._type === 'หักฌาปนกิจ').reduce((s, e) => s + (e.total ?? 0), 0)
           const aNetBalance = aWasteIncome + aTopUpIncome - aDeductionExpense
           const aTotalRecords = aEntries.length
+          // Overall account balance (used in month-side badge)
+          const allTimeNetBalance = aNetBalance
 
           return (
           <div className="bg-gradient-to-br from-emerald-600 via-emerald-600 to-teal-700 rounded-3xl p-5 shadow-xl shadow-emerald-600/20 text-white relative overflow-hidden">
@@ -792,8 +794,12 @@ export default function Home() {
                       <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M6 3l6 6-6 6"/></svg>
                     </button>
                   </div>
-                  <p className="text-sm font-medium text-white/70 mb-1">ยอดคงเหลือสุทธิ</p>
+                  <p className="text-sm font-medium text-white/70 mb-1">ยอดสุทธิประจำเดือน</p>
                   <p className="text-[40px] leading-[1.1] font-bold tracking-tight">{mNetBalance.toFixed(2)}</p>
+                  <div className="mt-1 flex items-center justify-between">
+                    <span className="text-xs text-white/50">รายเดือน {MONTHS_TH[month - 1]} {thaiYear(year)}</span>
+                    <span className="text-xs font-medium bg-white/15 text-white/95 px-2.5 py-1 rounded-full">เงินในบัญชีรวม {allTimeNetBalance.toFixed(2)} บ.</span>
+                  </div>
                   <div className="space-y-1 mt-3 text-sm">
                     <div className="flex items-center justify-between text-white/90">
                       <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-emerald-300 inline-block"></span> ขายขยะ ({displayRecords.filter(e => e._type === 'ขายขยะ').length} ครั้ง)</span>
@@ -822,7 +828,10 @@ export default function Home() {
                 </>
               ) : (
                 <>
-                  <p className="text-sm font-medium text-white/70 mb-1">สรุปยอดสะสมทั้งหมด</p>
+                  <div className="min-h-[36px] flex items-center justify-center mb-4">
+                    <span className="text-xs font-semibold text-white/80 bg-white/15 backdrop-blur-sm rounded-full px-3 py-1">ตั้งแต่เริ่มทำบัญชี</span>
+                  </div>
+                  <p className="text-sm font-medium text-white/70 mb-1">ยอดเงินคงเหลือทั้งบัญชี</p>
                   <p className="text-[40px] leading-[1.1] font-bold tracking-tight">{aNetBalance.toFixed(2)}</p>
                   <div className="space-y-1 mt-3 text-sm">
                     <div className="flex items-center justify-between text-white/90">
