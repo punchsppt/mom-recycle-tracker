@@ -164,7 +164,7 @@ const PhotoUploadSection = ({ fileInputId, ref, preview, fileName, onSelect, onR
   const colors = {
     emerald: { border: 'border-emerald-300', bg: 'bg-emerald-50/40', hoverBg: 'hover:bg-emerald-50/50', hoverBorder: 'hover:border-emerald-400', iconColor: 'text-[#5B8A6A]', text: 'text-emerald-700', textBg: 'text-emerald-800' },
     red:    { border: 'border-red-200',     bg: 'bg-red-50/50',     hoverBg: 'hover:bg-red-50/50',     hoverBorder: 'hover:border-red-300',  iconColor: 'text-red-500',     text: 'text-red-600',      textBg: 'text-red-700' },
-    purple: { border: 'border-[#C4B5D0]',  bg: 'bg-purple-50/50',  hoverBg: 'hover:bg-purple-50/50',   hoverBorder: 'hover:border-[#9B87AA]', iconColor: 'text-[#6B5B9A]',  text: 'text-[#4C3F78]',    textBg: 'text-[#5B4B8A]' },
+    purple: { border: 'border-[#D8BEE5]',  bg: 'bg-[#F3E4F5]/40',  hoverBg: 'hover:bg-[#F3E4F5]/60',   hoverBorder: 'hover:border-[#A7ABDE]', iconColor: 'text-[#6B5B9A]',  text: 'text-[#2B2344]',    textBg: 'text-[#4E436E]' },
   }[modeColors]
 
   return (
@@ -687,13 +687,13 @@ export default function Home() {
   // ── Render ───────────────────────────────────────────────────────
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-purple-50/60 via-white to-violet-50/40">
+    <div className="min-h-screen bg-gradient-to-b from-[#F3E4F5]/75 via-[#FAF7FC] to-white">
 
       {/* ═══════ HEADER ═══════ */}
       <header className="relative overflow-hidden px-4 pt-6 pb-4">
-        <div className="absolute inset-0 bg-gradient-to-br from-[#6B5B9A] via-[#4C3F78] to-[#5B4B8A] opacity-[0.06]" />
+        <div className="absolute inset-0 bg-gradient-to-br from-[#E8DAF0] via-[#F3E4F5] to-[#C8CEEE] opacity-[0.08]" />
         <div className="relative mx-auto max-w-md flex items-center gap-3 mb-2">
-          <div className="w-12 h-12 rounded-2xl bg-violet-100 border border-violet-200 flex items-center justify-center">
+          <div className="w-12 h-12 rounded-2xl bg-[#E8DAF0] border border-[#D8BEE5] flex items-center justify-center">
             <span className="text-xl">♻️</span>
           </div>
           <div>
@@ -707,7 +707,7 @@ export default function Home() {
       <section className="relative mx-auto max-w-md px-4 pb-2 -mt-1">
         <div className="bg-white rounded-2xl border border-slate-200/70 shadow-sm shadow-slate-200/50 p-4 flex items-center justify-between gap-3">
           <div className="flex items-start gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#6B5B9A] to-[#4C3F78] flex items-center justify-center text-white shadow-md flex-shrink-0 mt-0.5">
+            <div className="w-10 h-10 rounded-xl bg-[#E8DAF0] flex items-center justify-center text-white shadow-md flex-shrink-0 mt-0.5">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
                 <path d="M5 3v4M3 5h4M6 17v4m-2-2h4m-2-9h.01M12 12h.01M17 12h.01M8 8h.01M17 8h.01M12 8h.01" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
                 <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="2"/>
@@ -720,7 +720,7 @@ export default function Home() {
             </div>
           </div>
           <button onClick={copyMemberId}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold transition-all active:scale-[0.95] flex-shrink-0 ${copyToast === 'copied' ? 'bg-[#5B4B8A] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold transition-all active:scale-[0.95] flex-shrink-0 ${copyToast === 'copied' ? 'bg-[#D8BEE5] text-[#2B2344]' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
             {copyToast === 'copied' ? (
               <>
                 <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M4 10l4 4 8-8" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
@@ -771,20 +771,20 @@ export default function Home() {
           const latestDateFormatted = fmtDDMM(latestDate)
 
           return (
-          <div className="bg-gradient-to-br from-violet-600 via-purple-600 to-violet-700 rounded-3xl p-5 shadow-xl shadow-violet-700/20 text-white relative overflow-hidden">
-            <div className="absolute -top-8 -right-8 w-32 h-32 rounded-full bg-white/[0.07]" />
-            <div className="absolute -bottom-12 -left-12 w-40 h-40 rounded-full bg-white/[0.05]" />
+          <div className="bg-gradient-to-br from-[#E8DAF0] via-[#D8BEE5] to-[#C8CEEE] border border-[#A7ABDE]/50 shadow-sm rounded-3xl p-5 relative overflow-hidden">
+            <div className="absolute -top-8 -right-8 w-32 h-32 rounded-full bg-white/[0.3]" />
+            <div className="absolute -bottom-12 -left-12 w-40 h-40 rounded-full bg-white/[0.25]" />
             <div className="relative">
               {/* Scope Toggle */}
-              <div className="flex items-center justify-center gap-1 mb-3 p-0.5 bg-black/15 rounded-xl">
+              <div className="flex items-center justify-center gap-1 mb-3 p-0.5 bg-black/10 rounded-xl">
                 <button onClick={() => setSummaryScope('month')}
                   className={`flex-1 py-1.5 px-3 rounded-lg text-sm font-semibold transition-all ${
-                    summaryScope === 'month' ? 'bg-white/20 text-white shadow-sm' : 'text-white/60 hover:text-white/90'}`}>
+                    summaryScope === 'month' ? 'bg-white text-[#2B2344] shadow-sm' : 'text-[#4E436E] hover:text-[#2B2344]'}`}>
                   รายเดือน
                 </button>
                 <button onClick={() => setSummaryScope('all')}
                   className={`flex-1 py-1.5 px-3 rounded-lg text-sm font-semibold transition-all ${
-                    summaryScope === 'all' ? 'bg-white/20 text-white shadow-sm' : 'text-white/60 hover:text-white/90'}`}>
+                    summaryScope === 'all' ? 'bg-white text-[#2B2344] shadow-sm' : 'text-[#4E436E] hover:text-[#2B2344]'}`}>
                   รวมทั้งหมด
                 </button>
               </div>
@@ -792,39 +792,39 @@ export default function Home() {
               {summaryScope === 'month' ? (
                 <div className="flex items-center justify-between h-10 mb-4">
                   <button onClick={() => changeMonth(-1)} aria-label="เดือนก่อนหน้า"
-                    className="flex items-center gap-1 text-white/60 hover:text-white px-2 py-1.5 rounded-xl hover:bg-white/10 active:bg-white/15 transition-all">
+                    className="flex items-center gap-1 text-[#4E436E] hover:text-[#2B2344] px-2 py-1.5 rounded-xl hover:bg-black/5 active:bg-black/10 transition-all">
                     <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 3L6 9l6 6"/></svg>
                     <span className="hidden sm:inline text-sm font-medium">ก่อนหน้า</span>
                   </button>
-                  <span className="text-sm font-semibold text-white/90 bg-white/15 backdrop-blur-sm rounded-full px-4 py-1.5">
+                  <span className="text-sm font-semibold text-[#2B2344] bg-white/60 backdrop-blur-sm rounded-full px-4 py-1.5">
                     {MONTHS_TH[month - 1]} {thaiYear(year)}
                   </span>
                   <button onClick={() => changeMonth(1)} aria-label="เดือนถัดไป"
-                    className="flex items-center gap-1 text-white/60 hover:text-white px-2 py-1.5 rounded-xl hover:bg-white/10 active:bg-white/15 transition-all">
+                    className="flex items-center gap-1 text-[#4E436E] hover:text-[#2B2344] px-2 py-1.5 rounded-xl hover:bg-black/5 active:bg-black/10 transition-all">
                     <span className="hidden sm:inline text-sm font-medium">ถัดไป</span>
                     <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M6 3l6 6-6 6"/></svg>
                   </button>
                 </div>
               ) : (
                 <div className="h-10 flex items-center justify-center mb-4">
-                  <span className="text-xs font-semibold text-white/80 bg-white/15 backdrop-blur-sm rounded-full px-3 py-1">{earliestDateFormatted ? `${earliestDateFormatted} - ปัจจุบัน` : 'ตั้งแต่เริ่มทำบัญชี'}</span>
+                  <span className="text-xs font-semibold text-[#2B2344] bg-white/60 backdrop-blur-sm rounded-full px-3 py-1">{earliestDateFormatted ? `${earliestDateFormatted} - ปัจจุบัน` : 'ตั้งแต่เริ่มทำบัญชี'}</span>
                 </div>
               )}
 
               {/* Row 3: Main label + balance */}
-              <p className="text-sm font-medium text-white/70 mb-1">
+              <p className="text-sm font-medium text-[#4E436E] mb-1">
                 {summaryScope === 'month' ? 'ยอดสุทธิประจำเดือน' : 'ยอดเงินคงเหลือทั้งบัญชี'}
               </p>
-              <p className="text-[40px] leading-[1.1] font-bold tracking-tight">
+              <p className="text-[40px] leading-[1.1] font-bold tracking-tight text-[#2B2344]">
                 {summaryScope === 'month' ? mNetBalance.toFixed(2) : aNetBalance.toFixed(2)}
               </p>
 
               {/* Row 4: Sub-row — always directly below balance, ABOVE breakdown rows */}
               <div className="min-h-[32px] flex items-center justify-between mt-2">
-                <span className="text-xs text-white/50">
+                <span className="text-xs text-[#4E436E]">
                   {summaryScope === 'month' ? `รายเดือน ${MONTHS_TH[month - 1]} ${thaiYear(year)}` : 'ยอดสะสมทั้งหมด'}
                 </span>
-                <span className="text-xs font-medium bg-white/15 text-white/95 px-2.5 py-1 rounded-full">
+                <span className="text-xs font-medium bg-white/60 text-[#2B2344] px-2.5 py-1 rounded-full">
                   {summaryScope === 'month'
                     ? `เงินในบัญชีรวม ${allTimeNetBalance.toFixed(2)} บ.`
                     : `อัปเดตล่าสุด ${latestDateFormatted || 'วันนี้'}`}
@@ -833,16 +833,16 @@ export default function Home() {
 
               {/* Row 5: Breakdown rows (always same structure, different data source) */}
               <div className="space-y-1 mt-3 text-sm">
-                <div className="flex items-center justify-between text-white/90">
-                  <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-emerald-300 inline-block"></span> ขายขยะ ({summaryScope === 'month' ? displayRecords.filter(e => e._type === 'ขายขยะ').length : aEntries.filter(e => e._type === 'ขายขยะ').length} ครั้ง)</span>
+                <div className="flex items-center justify-between text-[#2B2344]">
+                  <span className="flex items-center gap-1 text-[#4E436E]"><span className="w-2 h-2 rounded-full bg-[#22C55E] inline-block"></span> ขายขยะ ({summaryScope === 'month' ? displayRecords.filter(e => e._type === 'ขายขยะ').length : aEntries.filter(e => e._type === 'ขายขยะ').length} ครั้ง)</span>
                   <span className="font-bold">+{(summaryScope === 'month' ? mWasteIncome : aWasteIncome).toFixed(2)}</span>
                 </div>
-                <div className="flex items-center justify-between text-white/90">
-                  <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-[#9B87AA] inline-block"></span> เติมเงิน ({summaryScope === 'month' ? displayRecords.filter(e => e._type === 'เติมเงิน').length : aEntries.filter(e => e._type === 'เติมเงิน').length} ครั้ง)</span>
+                <div className="flex items-center justify-between text-[#2B2344]">
+                  <span className="flex items-center gap-1 text-[#4E436E]"><span className="w-2 h-2 rounded-full bg-[#6366F1] inline-block"></span> เติมเงิน ({summaryScope === 'month' ? displayRecords.filter(e => e._type === 'เติมเงิน').length : aEntries.filter(e => e._type === 'เติมเงิน').length} ครั้ง)</span>
                   <span className="font-bold">{(summaryScope === 'month' ? mTopUpIncome : aTopUpIncome).toFixed(2)}</span>
                 </div>
-                <div className="flex items-center justify-between text-white/90 border-t border-white/20 pt-1">
-                  <span className="flex items-center gap-1 text-white/70"><span className="w-2 h-2 rounded-full bg-red-300 inline-block"></span> หักฌาปนกิจ ({summaryScope === 'month' ? displayRecords.filter(e => e._type === 'หักฌาปนกิจ').length : aEntries.filter(e => e._type === 'หักฌาปนกิจ').length} ครั้ง)</span>
+                <div className="flex items-center justify-between text-[#2B2344] border-t border-[#A7ABDE]/40 pt-1">
+                  <span className="flex items-center gap-1 text-[#4E436E]"><span className="w-2 h-2 rounded-full bg-[#EF4444] inline-block"></span> หักฌาปนกิจ ({summaryScope === 'month' ? displayRecords.filter(e => e._type === 'หักฌาปนกิจ').length : aEntries.filter(e => e._type === 'หักฌาปนกิจ').length} ครั้ง)</span>
                   <span className="font-bold">-{(summaryScope === 'month' ? mDeductionExpense : aDeductionExpense).toFixed(2)}</span>
                 </div>
               </div>
@@ -850,12 +850,12 @@ export default function Home() {
               {/* Row 6: Footer */}
               <div className="mt-2 flex items-center justify-between">
                 <span onClick={() => { setHistoryFilter(summaryScope); historySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}
-                  className="inline-flex items-center gap-1 px-3 py-1 bg-white/15 backdrop-blur-sm rounded-full text-xs font-semibold text-white/90 cursor-pointer hover:bg-white/25 transition-colors select-none"
+                  className="inline-flex items-center gap-1 px-3 py-1 bg-white/60 backdrop-blur-sm rounded-full text-xs font-semibold text-[#2B2344] cursor-pointer hover:bg-white/80 transition-colors select-none"
                   title={summaryScope === 'month' ? 'ดูรายการเดือนนี้' : 'ดูรายการทั้งหมด'}>
                   รวม {summaryScope === 'month' ? mTotalTrips : aTotalRecords} รายการ
                 </span>
                 <button onClick={() => { setHistoryFilter(summaryScope); historySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}
-                  className="text-xs font-medium text-white/60 hover:text-white/90 transition-colors">
+                  className="text-xs font-medium text-[#4E436E] hover:text-[#2B2344] transition-colors">
                   ดูรายการ →
                 </button>
               </div>
@@ -867,7 +867,7 @@ export default function Home() {
         {/* ═══════ ENTRY FORM CARD ═══════ */}
         <div className="bg-white rounded-3xl shadow-sm shadow-slate-200/60 border border-slate-200/60 p-5">
           <div className="flex items-center gap-2.5 mb-4">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#6B5B9A] to-[#4C3F78] flex items-center justify-center text-base">📝</div>
+            <div className="w-8 h-8 rounded-xl bg-[#E8DAF0] flex items-center justify-center text-base">📝</div>
             <h2 className="text-lg font-bold text-slate-800">บันทึกรายการใหม่</h2>
           </div>
 
@@ -877,8 +877,8 @@ export default function Home() {
               onClick={() => setEntryMode('waste')}
               className={`flex flex-col items-center gap-1.5 py-3.5 px-3 rounded-2xl border-2 font-bold text-sm transition-all active:scale-[0.97] ${
                 entryMode === 'waste'
-                  ? 'bg-emerald-600 border-emerald-600 text-white shadow-md shadow-emerald-700/25'
-                  : 'bg-white border-slate-200 text-slate-500 hover:border-emerald-400 hover:bg-[#EEF2EB]'}`}
+                  ? 'bg-[#D8BEE5] text-[#2B2344] border-2 border-[#A7ABDE]'
+                  : 'bg-white border-slate-200 text-slate-500 hover:border-emerald-300 hover:bg-emerald-50/40'}`}
             >
               <span className="text-xl">♻️</span>
               <span className="leading-tight">ขายขยะ</span>
@@ -887,8 +887,8 @@ export default function Home() {
               onClick={() => setEntryMode('deduction')}
               className={`flex flex-col items-center gap-1.5 py-3.5 px-3 rounded-2xl border-2 font-bold text-sm transition-all active:scale-[0.97] ${
                 entryMode === 'deduction'
-                  ? 'bg-red-500 border-red-500 text-white shadow-md shadow-red-500/25'
-                  : 'bg-white border-slate-200 text-slate-500 hover:border-red-300 hover:bg-red-50'}`}
+                  ? 'bg-[#FCDCE1] text-[#6B2135] border-2 border-[#F3B5C0]'
+                  : 'bg-white border-slate-200 text-slate-500 hover:border-red-300 hover:bg-red-50/40'}`}
             >
               <span className="text-xl">🕯️</span>
               <span className="leading-tight">หักฌาปนกิจ</span>
@@ -897,8 +897,8 @@ export default function Home() {
               onClick={() => setEntryMode('topup')}
               className={`flex flex-col items-center gap-1.5 py-3.5 px-3 rounded-2xl border-2 font-bold text-sm transition-all active:scale-[0.97] ${
                 entryMode === 'topup'
-                  ? 'bg-[#6B5B9A] border-[#6B5B9A] text-white shadow-md shadow-[#4C3F78]/25'
-                  : 'bg-white border-slate-200 text-slate-500 hover:border-[#6B5B9A] hover:bg-[#F4F0FA]'}`}
+                  ? 'bg-[#C8CEEE] text-[#232B52] border-2 border-[#A7ABDE]'
+                  : 'bg-white border-slate-200 text-slate-500 hover:border-[#A7ABDE] hover:bg-[#F3E4F5]/60'}`}
             >
               <span className="text-xl">💰</span>
               <span className="leading-tight">เติมเงิน</span>
@@ -1005,7 +1005,7 @@ export default function Home() {
                   {/* Previous price info badge */}
                   {prevPriceInfo != null && (
                     <div className="mt-2 flex items-center gap-1.5 flex-wrap">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#EDE8F2] border border-[#C4B5D0] rounded-lg text-xs font-medium text-[#4C3F78]">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#F3E4F5] border border-[#D8BEE5] rounded-lg text-xs font-medium text-[#2B2344]">
                         <svg width="12" height="12" viewBox="0 0 20 20" fill="none"><path d="M10 4v8l4-2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/><circle cx="10" cy="10" r="7" stroke="currentColor" strokeWidth="1.8"/></svg>
                         ราคาครั้งก่อน: {prevPriceInfo.pricePerKg.toFixed(2)} บ./กก. ({formatDateThai(prevPriceInfo.date)})
                       </span>
@@ -1036,20 +1036,20 @@ export default function Home() {
               </div>
 
               {/* Live Total Display */}
-              <div className="bg-violet-50/80 border-violet-200 rounded-2xl p-4">
+              <div className="bg-[#F3E4F5] border border-[#D8BEE5] rounded-2xl p-4">
                 <div className="flex justify-between items-center gap-2">
-                  <span className="text-sm font-semibold text-violet-900">ยอดเงินที่ได้รับ</span>
+                  <span className="text-sm font-semibold text-[#2B2344]">ยอดเงินที่ได้รับ</span>
                   {!manualTotal && computedTotal !== null ? (
                     <button type="button" onClick={() => setManualTotal(computedTotal)}
                       className="w-auto text-right cursor-pointer transition-transform active:scale-[0.98] flex-shrink-0">
-                      <span className="text-2xl font-bold text-violet-700">{computedTotal.toFixed(2)}</span>
-                      <span className="ml-0.5 text-lg font-bold text-violet-600">฿</span>
-                      <span className="block text-xs text-violet-400 mt-0.5 text-right">กดเพื่อแก้ไขจำนวนเงิน</span>
+                      <span className="text-2xl font-bold text-[#2B2344]">{computedTotal.toFixed(2)}</span>
+                      <span className="ml-0.5 text-lg font-bold text-[#2B2344]">฿</span>
+                      <span className="block text-xs text-[#4E436E] mt-0.5 text-right">กดเพื่อแก้ไขจำนวนเงิน</span>
                     </button>
                   ) : manualTotal !== null ? (
                     <input type="number" inputMode="decimal" step="0.01" min="0"
                       value={manualTotal} onChange={e => setManualTotal(parseFloat(e.target.value) || 0)}
-                      className="w-auto text-right text-2xl font-bold text-violet-700 bg-transparent outline-none border-none flex-1" />
+                      className="w-auto text-right text-2xl font-bold text-[#2B2344] bg-transparent outline-none border-none flex-1" />
                   ) : (
                     <span className="text-2xl font-bold text-slate-300">0.00 ฿</span>
                   )}
@@ -1080,8 +1080,8 @@ export default function Home() {
                       onClick={() => { setDedAmount(val); setCustomDedAmount('') }}
                       className={`py-4 rounded-2xl border-2 font-extrabold text-xl transition-all active:scale-[0.97] ${
                         dedAmount === val
-                          ? 'bg-red-500 border-red-500 text-white shadow-md shadow-red-500/25'
-                          : 'bg-white border-slate-200 text-slate-700 hover:border-red-300 hover:bg-red-50'}`}
+                          ? 'bg-[#FCDCE1] border-[#F3B5C0] text-[#6B2135]'
+                          : 'bg-white border-slate-200 text-slate-600 hover:border-[#F3B5C0] hover:bg-[#FCDCE1]/30'}`}
                     >
                       {val} ฿
                     </button>
@@ -1145,16 +1145,16 @@ export default function Home() {
               </div>
 
               {/* Top-up total preview */}
-              <div className="bg-[#EDE8F2] border border-[#C4B5D0] rounded-2xl p-4">
+              <div className="bg-[#F3E4F5] border border-[#D8BEE5] rounded-2xl p-4">
                 <div className="flex justify-between items-center gap-2">
-                  <span className="text-sm font-semibold text-[#4C3F78]">ยอดเงินที่จะเติม</span>
-                  <span className="text-2xl font-bold text-[#3A305C]">{(parseFloat(topUpAmount) || 0).toFixed(2)}<span className="ml-0.5 text-lg font-bold text-[#4C3F78]"> ฿</span></span>
+                  <span className="text-sm font-semibold text-[#2B2344]">ยอดเงินที่จะเติม</span>
+                  <span className="text-2xl font-bold text-[#2B2344]">{(parseFloat(topUpAmount) || 0).toFixed(2)}<span className="ml-0.5 text-lg font-bold text-[#2B2344]"> ฿</span></span>
                 </div>
               </div>
 
               {/* Cumulative top-up badge */}
               {allTimeTopUp.total > 0 && (
-                <div className="mt-2 inline-flex items-center gap-1 px-3 py-1.5 bg-[#EDE8F2] rounded-full text-xs font-semibold text-[#4C3F78]">
+                <div className="mt-2 inline-flex items-center gap-1 px-3 py-1.5 bg-[#F3E4F5] rounded-full text-xs font-semibold text-[#2B2344]">
                   <span>ยอดเติมเงินสะสมทั้งหมด:</span>
                   <span>{allTimeTopUp.total.toFixed(2)} บ.</span>
                   <span className="text-[#6B5B9A]">({allTimeTopUp.count} ครั้ง)</span>
@@ -1182,10 +1182,10 @@ export default function Home() {
                 ${isLoading || ((entryMode === 'deduction' && !dedAmount && !customDedAmount.trim()) || (entryMode === 'topup' && parseFloat(topUpAmount) <= 0))
                   ? 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none'
                   : entryMode === 'waste'
-                  ? 'bg-violet-600 hover:bg-violet-700 text-white shadow-violet-600/25'
+                  ? 'bg-[#8E7CC3] hover:bg-[#7B68B5] text-white shadow-sm'
                     : entryMode === 'deduction'
-                      ? 'bg-gradient-to-r from-red-500 to-rose-600 text-white hover:from-red-600 hover:to-rose-700 shadow-red-500/25'
-                      : 'bg-[#6B5B9A] hover:bg-[#4C3F78] text-white shadow-[#4C3F78]/25'
+                      ? 'bg-[#E07A8E] hover:bg-[#D16579] text-white shadow-sm'
+                      : 'bg-[#7E8CE0] hover:bg-[#6B7BD1] text-white shadow-sm'
                 }`}
             >
               {isLoading ? (
@@ -1267,8 +1267,8 @@ export default function Home() {
                   badgeTextClass = 'text-red-600'
                 } else if (isTopUp) {
                   badgeIcon = '💰'
-                  badgeBg = 'bg-[#EDE8F2]'
-                  badgeTextClass = 'text-[#4C3F78]'
+                  badgeBg = 'bg-[#F3E4F5]'
+                  badgeTextClass = 'text-[#6B5B9A]'
                 } else {
                   const catInfo = getCategoryDisplay(entry.item)
                   badgeIcon = catInfo.icon
@@ -1290,7 +1290,7 @@ export default function Home() {
                     {entry.receiptUrl ? (
                       /* ── Has receipt image — show thumbnail instead of icon ── */
                       <button type="button" onClick={() => setLightboxUrl(entry.receiptUrl || '')}
-                        className={`relative w-12 h-12 rounded-xl overflow-hidden flex-shrink-0 cursor-pointer group ${isDeduction ? 'ring-1 ring-red-200' : isTopUp ? 'ring-1 ring-[#C4B5D0]' : ''}`}>
+                        className={`relative w-12 h-12 rounded-xl overflow-hidden flex-shrink-0 cursor-pointer group ${isDeduction ? 'ring-1 ring-red-200' : isTopUp ? 'ring-1 ring-[#D8BEE5]' : ''}`}>
                         <img src={entry.receiptUrl} alt="ใบเสร็จ"
                           className="w-full h-full object-cover rounded-xl" />
                         {/* Zoom badge */}
@@ -1313,14 +1313,14 @@ export default function Home() {
                         {/* Type label pill */}
                         <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${
                           isDeduction ? 'bg-red-100 text-red-700'
-                            : isTopUp ? 'bg-[#EDE8F2] text-[#4C3F78]'
+                            : isTopUp ? 'bg-[#F3E4F5] text-[#6B5B9A]'
                               : 'bg-emerald-100 text-emerald-700'
                         }`}>
                           {isDeduction ? 'หักฌาปนกิจ' : isTopUp ? 'เติมเงิน' : 'ขายขยะ'}
                         </span>
                         {entry.receiptUrl && (
                           <button onClick={() => setLightboxUrl(entry.receiptUrl || '')}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#EDE8F2] text-[#4C3F78] text-xs font-semibold rounded-lg hover:bg-purple-100 transition-colors flex-shrink-0">
+                            className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#F3E4F5] text-[#6B5B9A] text-xs font-semibold rounded-lg hover:bg-[#E8DAF0] transition-colors flex-shrink-0">
                             <svg width="12" height="12" viewBox="0 0 20 20" fill="none"><rect x="3" y="4" width="14" height="12" rx="2" stroke="currentColor" strokeWidth="1.5"/><circle cx="7.5" cy="8.5" r="1.5" stroke="currentColor" strokeWidth="1.5"/><path d="M17 13l-3.5-3.5a1.5 1.5 0 00-2.1 0L4 17" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>
                             ดูใบเสร็จ
                           </button>
