@@ -207,6 +207,8 @@ export default function Home() {
   const [manualTotal, setManualTotal]     = useState<number | null>(null)
   const [isLoading, setIsLoading]         = useState(false)
   const [submitStatus, setSubmitStatus]   = useState<'idle' | 'success'>('idle')
+  const [optimisticNetBalance, setOptimisticNetBalance] = useState<number>(0)
+  const [showAllHistory, setShowAllHistory] = useState(false)
   const [errors, setErrors]               = useState<string[]>([])
 
   // Photo state (compressed blob stored here, not original file)
@@ -484,23 +486,32 @@ export default function Home() {
 
       const res = await fetch('/api/records', { method: 'POST', body })
       if (res.ok) {
-        // Reset form + hold for visual feedback before showing toast
-        setTimeout(async () => {
-          const d = new Date()
-          setFormDate(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`)
-          resetForm()
-          // Fetch fresh entries — `fetchRecords` updates entries state so the toast shows the real updated total
-          await fetchRecords() ?? []
-          setSubmitStatus('success')
-          // Trigger scroll to history now that entries are refreshed
-          setShouldScrollAfterSave(true)
-          // Auto-dismiss toast after 3.5 s
-          setTimeout(() => setSubmitStatus('idle'), 3500)
-        }, 2200)
-      } else {
-        const err = await res.json().catch(() => ({}))
-        console.error('Upload failed:', err)
-        setErrors(['เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง'])
+        // Optimistic: compute new total from existing entries + signed new amount
+        let optimistic = 0
+        for (const e of entries) {
+          const t = e._type || 'ขายขยะ'
+          optimistic += t === 'หักฌาปนกิจ' ? -(e.total ?? 0) : (e.total ?? 0)
+        }
+        const signedAmt = typeStr === 'หักฌาปนกิจ' ? -parseFloat(totalStr) : parseFloat(totalStr)
+        optimistic += isNaN(signedAmt) ? 0 : signedAmt
+
+        // Reset form fields immediately
+        setFormDate('')
+        resetForm()
+
+        // Compute next date upfront so form doesn't go blank while background-syncs
+        const d = new Date()
+        setFormDate(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`)
+
+        // Show success toast right away with optimistic balance
+        setSubmitStatus('success')
+        setOptimisticNetBalance(optimistic)
+        setShouldScrollAfterSave(true)
+        // Auto-dismiss toast after 4 s
+        setTimeout(() => setSubmitStatus('idle'), 4000)
+
+        // Background sync: refresh full records without interrupting UX
+        fetchRecords()
       }
     } catch(e: unknown) {
       const msg = e instanceof Error ? e.message : 'เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง'
@@ -812,7 +823,7 @@ export default function Home() {
             {entryMode === 'waste' && (<>
               <div>
                 <label className="block text-sm font-semibold text-slate-500 mb-1.5">ประเภทขยะ</label>
-                <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="ประเภทขยะ">
+                <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="ประเภทขยะ">
                   {CATEGORIES.map(cat => {
                     const selected = selectedItem === cat.key
                     // Show latest recorded price on unselected pills, falling back to default
@@ -822,22 +833,22 @@ export default function Home() {
                         onClick={() => handleCategorySelect(cat.key)}
                         role="radio" aria-checked={selected} aria-label={cat.key}
                         className={`
-                          relative flex flex-col items-start gap-1.5 p-3.5 rounded-2xl border-2
+                          relative flex items-center justify-between rounded-xl border-2 p-2.5
                           transition-all duration-200 select-none touch-manipulation
                           ${selected
                             ? cat.activeBg + ' ' + cat.activeBorder + ' text-white shadow-md'
                             : cat.inactiveBg + ' ' + cat.inactiveBorder + ' text-slate-700 hover:border-emerald-300 hover:shadow-sm'
                           }`}
                       >
-                        <span className="text-2xl leading-none">{cat.icon}</span>
-                        <span className="text-sm font-semibold leading-snug">{cat.key}</span>
-                        {selectedCat === cat && (
-                          <div className="absolute top-2 right-2 w-5 h-5 bg-white/30 rounded-full flex items-center justify-center">
-                            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2.5 6l2.5 2.5L9.5 3.5" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                          </div>
+                        <span className="text-lg leading-none">{cat.icon}</span>
+                        {!selected && displayPrice != null && (
+                          <span className="text-xs font-bold text-slate-400">฿{displayPrice.toFixed(1)}</span>
                         )}
-                        {displayPrice != null && !selected && (
-                          <span className="text-xs text-slate-400 self-end">฿{displayPrice.toFixed(1)}</span>
+                        <span className={'text-xs font-semibold leading-tight mt-0.5 w-full truncate ' + (selected ? 'text-white' : 'text-slate-700')}>{cat.key}</span>
+                        {selectedCat === cat && (
+                          <div className="absolute top-1 right-1 w-4 h-4 bg-white/30 rounded-full flex items-center justify-center">
+                            <svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2.5 6l2.5 2.5L9.5 3.5" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                          </div>
                         )}
                       </button>
                     )
@@ -1105,7 +1116,7 @@ export default function Home() {
             </div>
           ) : (
             <div className="space-y-3">
-              {entries.map(entry => {
+              {entries.slice(0, showAllHistory ? undefined : 5).map(entry => {
                 const runBal = entryBalances[entry.id] ?? 0
 
                 const entryType = entry._type || 'ขายขยะ'
@@ -1206,6 +1217,14 @@ export default function Home() {
                   </div>
                 )
               })}
+              {/* ═══════ COLLAPSE / EXPAND TOGGLE ═══════ */}
+              {entries.length > 5 && (
+                <button type="button"
+                  onClick={() => setShowAllHistory(prev => !prev)}
+                  className="w-full py-3.5 rounded-2xl border-2 border-slate-200 bg-white text-slate-600 font-bold text-base transition-all active:scale-[0.98] hover:border-emerald-300 hover:bg-emerald-50 flex items-center justify-center gap-1">
+                  {showAllHistory ? 'ย่อรายการ ⌃' : `ดูรายการทั้งหมด (อีก ${entries.length - 5} รายการ) ⌄`}
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -1261,12 +1280,15 @@ export default function Home() {
 
       {/* ═══════ FLOATING SUCCESS TOAST ═══════ */}
       {submitStatus === 'success' && (() => {
-        // Compute netBalance fresh from entries every time the toast renders
-        // so it always shows the latest balance after fetchRecords() updates entries
-        const wInc = entries.filter(e => e._type === 'ขายขยะ').reduce((s, e) => s + (e.total ?? 0), 0)
-        const tInc = entries.filter(e => e._type === 'เติมเงิน').reduce((s, e) => s + (e.total ?? 0), 0)
-        const dExp = entries.filter(e => e._type === 'หักฌาปนกิจ').reduce((s, e) => s + (e.total ?? 0), 0)
-        const netBalance = wInc + tInc - dExp
+        // Use optimistic balance if available (set immediately after POST succeeds)
+        const displayBalance = optimisticNetBalance > 0
+          ? optimisticNetBalance
+          : (() => {
+              const wInc = entries.filter(e => e._type === 'ขายขยะ').reduce((s, e) => s + (e.total ?? 0), 0)
+              const tInc = entries.filter(e => e._type === 'เติมเงิน').reduce((s, e) => s + (e.total ?? 0), 0)
+              const dExp = entries.filter(e => e._type === 'หักฌาปนกิจ').reduce((s, e) => s + (e.total ?? 0), 0)
+              return wInc + tInc - dExp
+            })()
         return (
         <div className="fixed top-4 left-4 right-4 z-50 mx-auto max-w-md">
           <div className="relative rounded-2xl bg-emerald-600 text-white p-4 shadow-xl shadow-emerald-600/30">
@@ -1280,7 +1302,7 @@ export default function Home() {
               <div className="flex-shrink-0 w-10 h-10 rounded-full bg-white/20 flex items-center justify-center text-lg font-bold">{'\u2713'}</div>
               <div>
                 <p className="font-bold text-base">บันทึกเรียบร้อยแล้ว!</p>
-                <p className="text-sm text-emerald-100">ยอดคงเหลือสุทธิ {netBalance.toFixed(2)} บาท</p>
+                <p className="text-sm text-emerald-100">ยอดคงเหลือสุทธิ {displayBalance.toFixed(2)} บาท</p>
               </div>
             </div>
           </div>
