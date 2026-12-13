@@ -349,12 +349,19 @@ export default function Home() {
 
   useEffect(() => { fetchRecords() }, [fetchRecords])
 
-  // Pre-compute chronological order + running balances for history cards
+  // Pre-compute running balances for history cards (chronological oldest→newest).
+  // Each card shows the balance AFTER that transaction — i.e., what the account held
+  // once that record was applied. Oldest cards at the bottom keep their exact balance
+  // forever; newest card at the top always shows the current net balance.
   const entryBalances: Record<string, number> = useMemo(() => {
+    // Stable sort: oldest-first, with date-second and ID-as-tiebreaker for same-date entries.
+    // Stable descending sort is crucial: without it, equal-date entries shuffle randomly,
+    // which misassigns balances and makes old cards' values drift.
     const sorted = [...entries].sort((a, b) => {
       const da = new Date(a.date || 0).getTime()
       const db = new Date(b.date || 0).getTime()
-      return da - db
+      if (da !== db) return da - db // oldest first
+      return (a.id || '').localeCompare(b.id || '') // deterministic tie-break for same-date
     })
     const result: Record<string, number> = {}
     let running = 0
